@@ -82,7 +82,15 @@ h2{font-size:clamp(2rem,6vw,4.2rem);max-width:14em}
 .facts{list-style:none;margin:26px 0 0;padding:0}.facts li{padding:14px 0;border-top:2.5px solid var(--ink)}.facts b{display:block;font-size:1.15rem}.facts span{color:var(--mut)}
 .demo{background:var(--ink);color:var(--wh)}.demo h2{color:var(--saf)}.demo .sub{color:#CFC6B4}
 .stage{position:relative;aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:#000;margin-top:30px;border:4px solid var(--saf)}
-.stage video{display:block;width:100%;height:100%;object-fit:cover}.demo .btn{color:var(--ink);background:var(--saf);border-color:var(--saf)}
+
+.stage{background:#17130f url("./walk.jpg?v=compare2") center/cover no-repeat}
+.stage video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:transparent;pointer-events:none}
+.stage.started video{pointer-events:auto}.stage video[hidden]{display:none}
+.stage .film-go{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;font:inherit;font-weight:700;background:var(--ink);color:var(--wh);border:1px solid #fff9;border-radius:30px;box-shadow:0 3px 25px #0004;padding:9px 19px;white-space:nowrap;text-decoration:none}
+.stage .film-go[hidden]{display:none}
+.film-go:before{content:"";display:block;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:15px solid var(--saf)}
+.stage .film-go:is(:hover,:focus-visible){outline:3px solid var(--saf);outline-offset:3px}
+.demo .btn{color:var(--ink);background:var(--saf);border-color:var(--saf)}
 .spots{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .chip{font:inherit;font-weight:700;font-size:.95rem;padding:8px 18px;border-radius:999px;border:2px solid var(--wh);background:none;color:var(--wh);cursor:pointer}.chip.on{background:var(--saf);border-color:var(--saf);color:var(--ink)}
 .lnk{margin-inline-start:auto;color:var(--saf);font-weight:700}.note{color:#CFC6B4;font-size:.9rem;margin-top:12px}
@@ -227,7 +235,7 @@ body:has(#venueDialog[open]){overflow:hidden}
 </dialog>
 </section>
 
-<section class="demo" id="demo"><div class="wrap"><h2>جولة في المعيقلية</h2><p class="sub">شاهد مسار اللاعب من الساحة إلى ممرات السوق، أو اختر نقطة البداية وجرّب المحاكي في موقعه.</p><div class="stage" id="stage"><video id="tourfilm" width="1280" height="720" muted loop playsinline controls preload="none" poster="./walk.jpg" src="./walk.mp4" aria-label="جولة صامتة للاعب في الساحة وداخل السوق"></video></div><div class="spots"><button type="button" class="chip on" data-u="https://dd-walk.com/?spot=turki&guide=1">الدليل التفاعلي</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=turki&sky=region&time=day">الجولة الجوية</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=theatre">المسرح</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=majlis">المجلس</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=store">المتجر</button><a class="lnk btn" id="open" href="https://dd-walk.com/?spot=turki&amp;guide=1" target="_blank" rel="noopener">جرّب المحاكي على موقعه</a></div><p class="note">نموذج تجريبي مستقل قيد التطوير، الغرض منه استعراض إمكانات الخدمة.</p></div></section>
+<section class="demo" id="demo"><div class="wrap"><h2>جولة في المعيقلية</h2><p class="sub">من بوابة الإمام تركي إلى ساحة النخيل، شاهد المعيقلية في الواقع ثم في المحاكي.</p><div class="stage" id="stage"><video id="tourfilm" width="1280" height="720" muted loop playsinline webkit-playsinline controls preload="none" poster="./walk.jpg?v=compare2" aria-label="خمس مقارنات بين التصوير الميداني ومشاهد من محاكي المعيقلية"></video><button class="film-go" type="button" id="playFilm">شغّل الفيديو</button><a class="film-go" id="openFilm" hidden href="./walk.mp4?v=compare2" target="_blank" rel="noopener">افتح الفيديو</a></div><div class="spots"><button type="button" class="chip on" data-u="https://dd-walk.com/?spot=turki&guide=1">الدليل التفاعلي</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=turki&sky=region&time=day">الجولة الجوية</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=theatre">المسرح</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=majlis">المجلس</button><button type="button" class="chip" data-u="https://dd-walk.com/?spot=store">المتجر</button><a class="lnk btn" id="open" href="https://dd-walk.com/?spot=turki&amp;guide=1" target="_blank" rel="noopener">جرّب المحاكي على موقعه</a></div><p class="note">نموذج تجريبي مستقل قيد التطوير، الغرض منه استعراض إمكانات الخدمة.</p></div></section>
 
 <section id="gain"><div class="wrap"><h2>ماذا تستفيد</h2>
 <ul class="acc" id="acc"><li class="on"><button type="button">عميل يفهم المكان قبل أن يزوره</button><p>يرى المساحات والمسارات بنفسه بدل أن يتخيّلها من صورة أو مخطط.</p></li><li><button type="button">أسئلة أقل لفريقك</button><p>أين الموقف؟ كيف أصل؟ كم يتّسع المكان؟ الجولة تجيب عنها.</p></li><li><button type="button">قرار أسرع</button><p>العميل الذي جرّب المكان يصل إليك وهو يعرف ماذا يريد.</p></li><li><button type="button">رابط واحد لكل قنواتك</button><p>تضعه في إعلانك وموقعك ورسائلك، ويُحدَّث متى تغيّر المشروع.</p></li></ul>
@@ -261,14 +269,56 @@ const brand=document.querySelector('.brand');
 brand.onpointermove=e=>{const r=brand.getBoundingClientRect();brand.style.setProperty('--rx',((e.clientX-r.left)/r.width-.5)*18+'deg');brand.style.setProperty('--ry',(.5-(e.clientY-r.top)/r.height)*16+'deg')};
 const open=document.getElementById('open'),chips=document.querySelectorAll('.spots .chip');
 chips.forEach(c=>{c.setAttribute('aria-pressed',c.classList.contains('on'));c.onclick=()=>{chips.forEach(x=>{x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c)});open.href=c.dataset.u}});
-const film=document.getElementById('tourfilm');film.muted=true;
-let started=false, resume=false;
-new IntersectionObserver(([entry])=>{
-if(entry.intersectionRatio>=.45){
- if(resume||(!started&&!matchMedia('(prefers-reduced-motion:reduce)').matches))film.play().catch(()=>{});
- started=true;resume=false
-}else if(!film.paused){resume=true;film.pause()}
-},{threshold:[0,.45]}).observe(film)
+const film=document.getElementById('tourfilm'),stage=film.parentElement;
+const playFilm=document.getElementById('playFilm'),openFilm=document.getElementById('openFilm');
+const mp4='./walk.mp4?v=compare2',webm='./walk.webm?v=compare2';
+const sources=film.canPlayType('video/mp4')?[mp4,webm]:[webm,mp4];
+film.controls=false;film.defaultMuted=true;film.muted=true;film.playsInline=true;
+let source=-1, automatic=true, inView=false, resume=false, once=false, changing=false;
+let delayed, ticket=0;
+const cover=()=>{stage.classList.remove('started');playFilm.hidden=false;openFilm.hidden=true};
+function tryPlay(){
+ if(source<0) return nextSource();
+ const current=++ticket;
+ clearTimeout(delayed);
+ delayed=setTimeout(()=>{if(!once&&current===ticket)cover()},5500);
+ const p=film.play();
+ if(p)p.catch(e=>{
+   if(current!==ticket||e.name==='AbortError')return;
+   if(e.name==='NotSupportedError'){if(!film.error)nextSource();return}
+   clearTimeout(delayed);if(!once)cover();
+ });
+}
+function nextSource(){
+ if(changing)return;
+ changing=true;clearTimeout(delayed);ticket++;
+ if(source+1>=sources.length){
+  stage.classList.remove('started');film.hidden=true;playFilm.hidden=true;openFilm.hidden=false;
+  changing=false;return;
+ }
+ source++;once=false;film.controls=false;cover();
+ film.src=sources[source];film.load();changing=false;
+ if(inView||!automatic)tryPlay();
+}
+film.addEventListener('error',()=>{if(film.error&&film.error.code!==1)nextSource()});
+film.addEventListener('playing',()=>{
+ clearTimeout(delayed);once=true;resume=false;
+ stage.classList.add('started');film.controls=true;playFilm.hidden=true;openFilm.hidden=true;
+});
+playFilm.onclick=()=>{automatic=false;inView=true;tryPlay()};
+function visibility(visible){
+ if(visible===inView)return;
+ inView=visible;
+ if(inView){
+  if(resume){resume=false;tryPlay()}
+  else if(source<0&&automatic&&!matchMedia('(prefers-reduced-motion: reduce)').matches)tryPlay();
+ }else if(!film.paused&&!document.fullscreenElement&&!film.webkitDisplayingFullscreen){
+   resume=true;ticket++;film.pause()
+ }
+}
+if('IntersectionObserver' in window){
+ new IntersectionObserver(([e])=>visibility(e.isIntersecting&&e.intersectionRatio>=.24),{threshold:[0,.24]}).observe(stage)
+}else visibility(true);
 })();</script><script>(function(){var ISO2=(function(){var U=29,OX=300,OY=104,C=Math.cos(Math.PI/6),ST='#3A3024',
 M={sand:['#D2BE95','#F3E7CC','#FAF4E4','#5E7F8F'],stone:['#C4B08A','#E8D9B8','#F3EAD5','#56707D'],glass:['#5C8194','#9FC0CE','#E6ECE8','#D6E8EE'],white:['#D6CFBF','#FFFFFF','#F6F1E5','#6C8A98'],
 saf:['#C48A00','#F5B301','#FFCB3D'],roofr:['#A9533A','#CC6A4C','#CC6A4C'],metal:['#AEB6BA','#DCE2E4','#DCE2E4'],car1:['#8E9AA3','#C5CED4','#E3E8EB'],car2:['#7E3226','#B8473A','#CF6558'],car3:['#2F3A45','#4C5A68','#6A7885'],tent:['#E2D9C4','#FFFFFF','#FFFFFF']};
