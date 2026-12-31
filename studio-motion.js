@@ -52,7 +52,7 @@ function renderFrame(){
  if(show!==-1){
    const frame=images.get(show);
    if(canvas.width!==frame.width)canvas.width=frame.width;
-   ctx.drawImage(frame,0,0,canvas.width,canvas.height);canvas.style.opacity='1';displayed=show;photo.style.opacity=1-blend(.045,.23,progress)
+   ctx.drawImage(frame,0,0,canvas.width,canvas.height);canvas.style.opacity='1';displayed=show;photo.style.opacity=1-blend(.075,.185,progress)
  }
  scheduleDecode(n);
  for(let j=1;j<=3;j++)scheduleDecode(goal+direction*j);clearCache();
@@ -89,6 +89,110 @@ function startLoading(){
  }
  fetchStrip(rec,'map').then(()=>{if(rec!==bank||economy)return;const populate=rec.resume=()=>{if(rec!==bank||target>=.98||target<=0||workers||!order.length)return; worker();worker();if(!portrait.matches)worker()};if(photo.complete||target>0)populate();else photo.addEventListener('load',populate,{once:true})})
 }
+// Each visit uses one orientation. Play continuous, individually rendered steps;
+// use the original frame strips only for browsers without a usable video decoder.
+const movie=$('#walkthrough'),landing=139/24;
+let fallback=false,ready=false,activeSource='',wantedTime=null,playAttempt=null;
+let skipping=false,skipReset=0,inView=true,chapter=0,manual=false,seekClock=0,lastTick=0;
+function useFrames(){
+ if(fallback||still)return;
+ fallback=true;ready=false;
+ movie.pause();stopClock();
+ stage.removeAttribute('data-playing');
+ stage.removeAttribute('data-level');
+ startLoading();draw(progress);
+}
+function position(t){
+ wantedTime=t;
+ if(movie.readyState>=1&&activeSource&&!fallback){
+  movie.currentTime=Math.min(t,Math.max(0,movie.duration-.04));
+  wantedTime=null
+ }
+}
+function refreshDepth(){
+ stage.toggleAttribute('data-level',movie.currentTime>=4.4);
+}
+function stopClock(){
+ if(seekClock)cancelAnimationFrame(seekClock);
+ seekClock=lastTick=0
+}
+function canRun(){
+ return !skipping&&!still&&!fallback&&!document.hidden&&inView&&progress>=.14&&target>.08&&!!activeSource
+}
+// When a phone disallows muted autoplay, advance decoded video frames on the same timeline.
+function advance(t){
+ seekClock=0;
+ if(!canRun()||movie.ended||movie.currentTime>=movie.duration-.05){lastTick=0;return}
+ if(!lastTick)lastTick=t;
+ if(!movie.seeking&&movie.readyState>=2&&t-lastTick>=40){
+  position(movie.currentTime+Math.min(.095,(t-lastTick)/1000));lastTick=t
+ }
+ seekClock=requestAnimationFrame(advance)
+}
+function playIfVisible(){
+ if(!canRun()){
+  if(!movie.paused||playAttempt)movie.pause();
+  stopClock();return
+ }
+ if(movie.ended||playAttempt||!movie.paused)return;
+ if(manual){if(!seekClock)seekClock=requestAnimationFrame(advance);return}
+ const attempt=movie.play();
+ playAttempt=attempt;
+ attempt?.catch(err=>{
+  if(playAttempt!==attempt||!canRun()||err.name==='AbortError')return;
+  if(err.name==='NotAllowedError'){
+   manual=true;seekClock=requestAnimationFrame(advance)
+  }else useFrames()
+ }).finally(()=>{if(playAttempt===attempt)playAttempt=null});
+}
+function openMovie(resume=0){
+ if(still||fallback)return;
+ const source=portrait.matches?'walkthrough-tall.mp4':'walkthrough-wide.mp4';
+ if(source===activeSource)return;
+ if(!movie.canPlayType('video/mp4')){useFrames();return}
+ ready=false;stage.removeAttribute('data-playing');activeSource=source;
+ playAttempt=null;manual=false;stopClock();movie.pause();
+ movie.muted=true;movie.defaultMuted=true;movie.playsInline=true;
+ movie.preload='auto';movie.src='./'+source;
+ wantedTime=resume>0?resume:null;
+ movie.load()
+}
+movie.addEventListener('loadedmetadata',()=>{if(wantedTime!==null)position(wantedTime)});
+function firstFrame(){
+ if(still||fallback||ready||movie.readyState<2||movie.seeking||!activeSource)return;
+ ready=true;refreshDepth();draw(progress)
+}
+movie.addEventListener('loadeddata',firstFrame);
+movie.addEventListener('canplay',()=>{firstFrame();playIfVisible()});
+movie.addEventListener('seeked',()=>{firstFrame();refreshDepth()});
+movie.addEventListener('timeupdate',refreshDepth);
+movie.addEventListener('error',()=>{if(activeSource&&movie.error)useFrames()});
+document.addEventListener('visibilitychange',playIfVisible);
+window.addEventListener('pagehide',()=>{inView=false;playIfVisible()});
+// Following a direct link past the tour should not start a movie download.
+function bypass(){
+ skipping=true;playIfVisible();
+ clearTimeout(skipReset);
+ skipReset=setTimeout(()=>{skipping=false;measure()},1600)
+}
+document.addEventListener('click',ev=>{
+ const link=ev.target.closest?.('a[href^="#"]');
+ if(link&&link.hash&&link.hash!=='#top'&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&
+   !ev.defaultPrevented&&inView&&document.getElementById(link.hash.slice(1)))bypass()
+});
+function syncMovie(p){
+ if(p<.075){
+  if(chapter){chapter=0;movie.pause();position(0)}
+ }else if(p>=.14){
+  if(!chapter&&target>=.69&&wantedTime===null&&movie.currentTime<.1)position(landing);
+  if(chapter===2&&p<.56&&movie.currentTime>=landing)position(0);
+  chapter=p>=.685?2:p<.56?1:chapter||1
+ }
+ const showing=ready&&p>=.14;
+ if(stage.hasAttribute('data-playing')!==showing)stage.toggleAttribute('data-playing',showing);
+ playIfVisible();
+ return showing?1:0
+}
 function textAt(node,visible,dy){
  const key=visible?'on':String(dy);
  if(node.dataset.phase===key)return;
@@ -99,13 +203,15 @@ function textAt(node,visible,dy){
  node.style.visibility=visible?'visible':'hidden'
 }
 function draw(p){
-
-
- const mix=displayed<0&&p<.77?0:blend(.045,.23,p);
- photo.style.opacity=1-mix;
- photo.style.transform='scale('+(1+.105*blend(0,.245,p))+')';
- goal=Math.round(clamp((p-.105)/.81)*168);
- if(goal!==lastGoal){direction=goal>=lastGoal?1:-1;lastGoal=goal;paint();clearCache()}
+ if(p<0)return;
+ if(fallback&&!still){
+  const rescue=displayed<0&&p>=.77;
+  stage.toggleAttribute('data-rescue',rescue);
+  photo.style.opacity=displayed<0&&!rescue?1:1-blend(.075,.185,p);
+  goal=Math.round(clamp((p-.105)/.81)*168);
+  if(goal!==lastGoal){direction=goal>=lastGoal?1:-1;lastGoal=goal;paint();clearCache()}
+ }else photo.style.opacity=1-syncMovie(p);
+ stage.toggleAttribute('data-unobstructed',p>=.59&&p<.77);
  textAt(captions[0],p<.155,-26);
  textAt(captions[1],p>=.205&&p<.59,p<.205?24:-24);
  textAt(captions[2],p>=.77,24);
@@ -130,12 +236,21 @@ function measure(){
  const rect=container.getBoundingClientRect();
  root.classList.toggle('past',rect.bottom<235);
  target=still?0:clamp(-rect.top/Math.max(1,rect.height-stage.offsetHeight));
- if(!activated&&target>0&&target<1){activated=true;startLoading()}
+ inView=rect.bottom>stage.offsetHeight*.42&&rect.top<innerHeight;
+ if(skipping&&target>=1){clearTimeout(skipReset);skipping=false}
+ if(!skipping&&!activated&&target>(economy ? .12 : .018)&&target<1){activated=true;openMovie(target>=.69?landing:0)}
+ if(!inView||progress===target)playIfVisible();
  bank?.resume?.();
  if(!raf&&progress!==target)raf=requestAnimationFrame(tick)
 }
 function jump(i){
  if(i>2||still){$('#services').scrollIntoView({behavior:still?'instant':'smooth'});return}
+ skipping=false;clearTimeout(skipReset);
+ if(i&&!fallback){
+  activated=true;openMovie(i===2?landing:0);
+  position(i===2?landing:0);
+  if(progress>=.14)playIfVisible()
+ }
  const y=container.getBoundingClientRect().top+scrollY;
  scrollTo({top:y+[0,.409,.94][i]*(container.offsetHeight-stage.offsetHeight),behavior:'smooth'})
 }
@@ -144,9 +259,20 @@ next.onclick=()=>jump(progress<.30?1:progress<.79?2:3);
 window.addEventListener('scroll',measure,{passive:true});
 window.addEventListener('resize',measure);
 window.addEventListener('pageshow',measure);
-reduce.addEventListener('change',()=>{still=reduce.matches;progress=-1;startLoading();measure()});
-portrait.addEventListener('change',startLoading);
+reduce.addEventListener('change',()=>{
+ still=reduce.matches;progress=-1;chapter=0;
+ if(still){
+  activeSource='';movie.pause();stopClock();movie.removeAttribute('src');movie.load();
+  ready=activated=fallback=false;wantedTime=null;
+  stage.removeAttribute('data-rescue');stage.removeAttribute('data-playing');startLoading()
+ }
+ measure()
+});
+portrait.addEventListener('change',()=>{
+ if(still||!activated)return;
+ if(fallback)startLoading();
+ else openMovie(movie.currentTime);
+ measure()
+});
 measure();
-function prime(){if(!activated&&!economy&&!still&&target===0){activated=true;startLoading()}}
-if(photo.complete)prime();else photo.addEventListener('load',prime,{once:true});
 })();

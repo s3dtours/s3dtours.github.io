@@ -875,3 +875,57 @@ html.past header .brand .studio-logo{width:115px}
  html[lang=en] header .brand .studio-logo{width:clamp(80px,calc(50vw - 96px),96px)}
 }
 @media (max-width:350px){html[lang] header .brand .studio-logo{width:94px}}
+
+/* Detail stays on the photographic layer. The moving shot is decoded at native size. */
+@media(prefers-reduced-motion:no-preference){#story{height:304vh;height:304svh}}
+#cinema .location-shot{background:#100d0b}
+html[data-theme=dark] #cinema .location-shot{filter:brightness(.94)}
+#cinema .realplace{filter:url("#facade-detail") brightness(1.08);will-change:opacity;transition:opacity .19s linear}
+#cinema .arrival{opacity:0}
+#cinema[data-rescue] .arrival{opacity:1}
+#walkthrough{
+ position:absolute;inset:0;object-fit:cover;object-position:50% 53%;pointer-events:none;
+ width:100%;height:100%;opacity:0;transition:object-position 1s ease-in-out
+}
+#cinema[data-playing] #walkthrough{opacity:1}
+#cinema[data-level] #walkthrough{object-position:50% 92%}
+#cinema .lighting{
+ background:linear-gradient(180deg,#0b090798,transparent 20%,transparent 78%,#0c0906ca)
+}
+#cinema .lighting:before{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(var(--tone),#100c09d6 0%,#0e0b08a1 18%,#0e0b086b 31%,transparent 52%);
+ transition:opacity .28s
+}
+#cinema[data-unobstructed] .lighting:before{opacity:0}
+#cinema .inscription{text-shadow:0 2px 6px #0c080594,0 4px 19px #160c0585}
+@media (max-width:760px) and (min-height:501px),(max-aspect-ratio:4/5){
+ #cinema .realplace{
+  height:54%!important;top:1.8%;object-position:44% 50%;filter:brightness(1.07) contrast(1.045);
+  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 79%,transparent);
+  mask-image:linear-gradient(transparent,#000 9%,#000 79%,transparent)
+ }
+ #cinema .lighting{background:linear-gradient(180deg,#0c0906a1,transparent 16%,transparent 83%,#0c0906cf)}
+ #cinema .lighting:before{background:linear-gradient(180deg,transparent 38%,#100d0b80 49%,#100d0bdf 63%,#100d0b)}
+ #cinema[data-playing] .lighting:before{background:linear-gradient(180deg,transparent 50%,#100d0b89 63%,#100d0b 76%)}
+ #cinema #walkthrough{
+  height:70%;top:1%;object-position:50% 50%;
+  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);
+  mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)
+ }
+ #cinema .inscription.entrance,#cinema .inscription.approach{bottom:max(106px,13.8svh)}
+ #cinema .entrance .row{margin-top:14px}
+ html[lang] #cinema .entrance h2{font-size:clamp(2rem,min(10.4vw,5.8svh),4.5rem)}
+}
+@media(max-height:720px) and (orientation:portrait){
+ #cinema .realplace{height:49%!important}
+ #cinema #walkthrough{height:64%}
+ #cinema .inscription.entrance,#cinema .inscription.approach{bottom:101px}
+ #cinema .entrance .kicker,#cinema .approach .kicker{margin-bottom:5px}
+ #cinema .entrance .row{margin-top:9px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ #cinema .realplace{height:46%!important}
+ #cinema #walkthrough{height:60%}
+ #cinema .lighting:before{background:linear-gradient(180deg,transparent 33%,#100d0b81 42%,#100d0b 58%)}
+}
