@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s),root=document.documentElement;
-const cover=$('.night-cover'),container=$('#story'),stage=$('#cinema'),rail=$('.timeline i'),photo=$('.realplace'),canvas=$('#flight');
+const container=$('#story'),stage=$('#cinema'),rail=$('.timeline i'),photo=$('.realplace'),canvas=$('#flight');
 const ctx=canvas.getContext('2d',{alpha:false}),next=$('#descend'),captions=[...document.querySelectorAll('.inscription')],steps=[...document.querySelectorAll('.transport nav button')];
 const reduce=matchMedia('(prefers-reduced-motion:reduce)'),portrait=matchMedia('(max-aspect-ratio:4/5)');
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -52,7 +52,7 @@ function renderFrame(){
  if(show!==-1){
    const frame=images.get(show);
    if(canvas.width!==frame.width)canvas.width=frame.width;
-   ctx.drawImage(frame,0,0,canvas.width,canvas.height);canvas.style.opacity='1';displayed=show;photo.style.opacity=1-blend(.23,.35,progress)
+   ctx.drawImage(frame,0,0,canvas.width,canvas.height);canvas.style.opacity='1';displayed=show;photo.style.opacity=1-blend(.045,.23,progress)
  }
  scheduleDecode(n);
  for(let j=1;j<=3;j++)scheduleDecode(goal+direction*j);clearCache();
@@ -99,15 +99,15 @@ function textAt(node,visible,dy){
  node.style.visibility=visible?'visible':'hidden'
 }
 function draw(p){
- cover.style.opacity=1-blend(.04,.20,p);
- cover.style.transform='scale('+(1+.07*blend(0,.20,p))+')';
- const mix=displayed<0&&p<.77?0:blend(.23,.35,p);
+
+
+ const mix=displayed<0&&p<.77?0:blend(.045,.23,p);
  photo.style.opacity=1-mix;
  photo.style.transform='scale('+(1+.105*blend(0,.245,p))+')';
- goal=Math.round(clamp((p-.24)/.68)*168);
+ goal=Math.round(clamp((p-.105)/.81)*168);
  if(goal!==lastGoal){direction=goal>=lastGoal?1:-1;lastGoal=goal;paint();clearCache()}
- textAt(captions[0],p<.126,-26);
- textAt(captions[1],p>=.18&&p<.59,p<.18?24:-24);
+ textAt(captions[0],p<.155,-26);
+ textAt(captions[1],p>=.205&&p<.59,p<.205?24:-24);
  textAt(captions[2],p>=.77,24);
  rail.style.transform='scaleX('+(0.025+clamp(p/.94)*.975)+')';
  const which=p<.20?0:p<.69?1:2;
@@ -135,7 +135,7 @@ function measure(){
  if(!raf&&progress!==target)raf=requestAnimationFrame(tick)
 }
 function jump(i){
- if(i>2||still){$('#hospitality').scrollIntoView({behavior:still?'instant':'smooth'});return}
+ if(i>2||still){$('#projects').scrollIntoView({behavior:still?'instant':'smooth'});return}
  const y=container.getBoundingClientRect().top+scrollY;
  scrollTo({top:y+[0,.409,.94][i]*(container.offsetHeight-stage.offsetHeight),behavior:'smooth'})
 }
@@ -147,4 +147,6 @@ window.addEventListener('pageshow',measure);
 reduce.addEventListener('change',()=>{still=reduce.matches;progress=-1;startLoading();measure()});
 portrait.addEventListener('change',startLoading);
 measure();
+function prime(){if(!activated&&!economy&&!still&&target===0){activated=true;startLoading()}}
+if(photo.complete)prime();else photo.addEventListener('load',prime,{once:true});
 })();

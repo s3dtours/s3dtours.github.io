@@ -76,10 +76,10 @@ function draw(){
  const isPickup=dest==='pickup';
  const ingredient={latte:lang('كبسولة قهوة وحليب وكوب','one coffee capsule, milk and a cup'),tea:lang('كيس شاي وكوب','one tea bag and a cup'),black:lang('قهوة وكوب','coffee and a cup')}[drink];
  const data=[
- [lang('الموظف','Employee'),lang('جرّب إرسال الطلب','Place demo order'),'',''],
+ [lang('الموظف','Employee'),lang('جرّب الطلب','Try a sample order'),'',''],
  [lang('فريق الضيافة','Hospitality team'),lang('قبول وبدء التحضير','Accept and prepare'),lang('طلب جديد','New order'),spec],
  [lang('فريق الضيافة','Hospitality team'),isPickup?lang('تأكيد الاستلام','Confirm pick-up'):lang('تأكيد التسليم','Confirm delivery'),lang('قيد التحضير','Preparing your drink'),spec],
- [lang('الإدارة','Management'),lang('جرّب طلبًا آخر','Try another order'),lang('تم التسليم','Delivered')+' · '+item,lang('سجّل النظام طلبًا واحدًا وخصم من المخزون ','One order logged. Used ')+ingredient+'.']
+ [lang('الإدارة','Management'),lang('جرّب طلبًا آخر','Try another order'),lang('تم التسليم','Delivered')+' · '+item,lang('في هذا المثال، خُصم من المخزون ','Demo stock used — ')+ingredient+'.']
  ][step];
  service.dataset.step=step;
  $('.phase').textContent=data[0];next.textContent=data[1];back.hidden=step===0||step===3;
@@ -114,4 +114,28 @@ function refreshContact(){
 needs.forEach(b=>b.onclick=()=>{needs.forEach(v=>v.setAttribute('aria-pressed',String(v===b)));refreshContact()});
 function update(){draw();refreshContact()}
 window.addEventListener('studio-locale',update);update()
+})();
+
+(()=>{
+ const bar=document.getElementById('gallery-tools');
+ const links=[...bar.querySelectorAll('button')];
+ const panes=links.map(b=>document.getElementById(b.getAttribute('aria-controls')));
+ const calm=matchMedia('(prefers-reduced-motion: reduce)');
+ function display(panel,scroll){
+  for(const [i,p] of panes.entries()){
+   p.hidden=p!==panel;
+   links[i].setAttribute('aria-expanded',String(!p.hidden));
+  }
+  if(scroll)bar.scrollIntoView({block:'start',behavior:calm.matches?'instant':'smooth'});
+ }
+ for(const [i,b] of links.entries()){
+  b.addEventListener('click',()=>display(panes[i].hidden?panes[i]:null,true));
+ }
+ function deepLink(){
+  const ref=location.hash.slice(1);
+  const active=panes.find(p=>ref&&p.contains(document.getElementById(ref)));
+  if(active)display(active,true);
+ }
+ window.addEventListener('hashchange',deepLink);
+ deepLink();
 })();
