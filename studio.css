@@ -860,3 +860,18 @@ html[lang=en] .offers a:is(:hover,:focus-visible) svg:last-child{transform:trans
  #stage .film-wait moody-loader{display:none}
  #stage .film-wait:has(moody-loader:defined){padding:5px 12px}
 }
+
+/* The folded S and custom lettering form one transparent lockup. */
+html[lang] header>.brand{padding:0;min-height:44px;flex:none;box-shadow:none;background:none}
+header .brand .studio-logo{display:block;width:132px;height:auto;max-width:none}
+html.past header .brand .studio-logo{width:115px}
+@media (min-width:901px) and (max-width:1040px){
+ html[lang] header .brand .studio-logo{width:clamp(100px,calc(30vw - 170px),120px)}
+}
+@media (max-width:900px){
+ html[lang] header .brand .studio-logo{width:clamp(96px,23.5vw,113px)}
+}
+@media (min-width:351px) and (max-width:389px){
+ html[lang=en] header .brand .studio-logo{width:clamp(80px,calc(50vw - 96px),96px)}
+}
+@media (max-width:350px){html[lang] header .brand .studio-logo{width:94px}}
