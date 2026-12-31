@@ -67,10 +67,11 @@
      (phase===3?success(t('اكتمل الإصلاح وأُغلق البلاغ','Repair complete and ticket closed')):action([t('رفع البلاغ','Submit ticket'),t('بدء الإصلاح','Start repair'),t('إتمام الإصلاح','Complete repair')][phase]))
    }
    case 2:{
-    const costs=[t('12,000 ر.س','SAR 12,000'),t('3,000 ر.س','SAR 3,000')];
-    return heading(t('مسار طلب شراء','Purchase approvals'),t('غيّر المبلغ وشاهد من يعتمد الطلب في هذا المثال.','Change the amount to preview the approval route.'))+
-     options('a',t('قيمة الطلب','Amount'),costs)+box(line('office',t('الاعتماد الأول','First approval'),t('مدير الإدارة','Department manager'))+line('people',t('المالية','Finance'),a?t('غير مطلوبة','Not required'):t('بعد المدير','After the manager')))+
-     '<a class="sx-cta" href="#approvals">'+t('جرّب رفع طلب واعتماده','Try the full approval process')+'</a>'
+    const rooms=[t('قاعة أ','Room A'),t('قاعة ب','Room B')],times=['09:00','11:00','14:00'];
+    return heading(t('حجز قاعة اجتماع','Meeting room booking'),t('اختر القاعة وموعد الاجتماع لتضيفه إلى جدول اليوم.','Choose a room and time to add a meeting to today’s schedule.'))+
+     options('a',t('القاعة','Room'),rooms)+options('b',t('الوقت','Time'),times)+
+     box(line('people',t('سعة القاعة','Capacity'),a?t('12 شخصًا','12 people'):t('6 أشخاص','6 people'))+line('time',t('موعد الاجتماع','Meeting time'),times[b],true))+
+     (phase?success(t('تم حجز ','Booked ')+rooms[a]+' · <bdi>'+times[b]+'</bdi>'):action(t('حجز القاعة','Book room')))
    }
    case 3:{
     return heading(t('تسجيل الحضور','Event check-in'),t('أصدر تذكرة ثم سجّل دخول الزائر عند البوابة.','Issue a ticket and check the guest in at the gate.'))+
@@ -112,10 +113,6 @@
  });
  el('.sx-reset').addEventListener('click',()=>select(sector));
  view.addEventListener('click',e=>{
-  if(e.target.closest('a[href="#approvals"]')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){
-   window.dispatchEvent(new CustomEvent('studio-budget-demo',{detail:{amount:a?3000:12000}}));
-   return;
-  }
   const button=e.target.closest('[data-sx]');
   if(!button)return;
   const key=button.dataset.sx;
@@ -127,6 +124,13 @@
    phase=0;
   }
   render(key)
+ });
+ document.querySelectorAll('.offers [data-example]').forEach(link=>{
+  link.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+   const i=sectors.findIndex(([key])=>key===link.dataset.example);
+   if(i!==-1&&sector!==i)select(i)
+  })
  });
  window.addEventListener('studio-locale',init);init()
 })();

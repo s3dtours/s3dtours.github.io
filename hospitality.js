@@ -167,7 +167,7 @@ const topics={
  custom: ['فكرة مشروع خاص','a custom project'],
  web: ['موقع أو منصة إلكترونية','a website or platform'],
  system: ['نظام لإدارة أعمالنا','business software'],
- auto: ['أتمتة الإجراءات والموافقات','automating workflows and approvals'],
+ auto: ['أتمتة المهام','task automation'],
  tour: ['محاكاة ثلاثية الأبعاد','a 3D simulation'],
  coffee: ['نظام ضيافة ذكية','a smart hospitality system']
 };
@@ -201,7 +201,7 @@ needs.forEach(b=>b.onclick=()=>{
 for(const link of $$('a[data-topic]')){
  link.addEventListener('click',ev=>{
   if(ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
-  updateSelection(new Set(link.dataset.topic==='approvals'?['system','auto']:[link.dataset.topic]))
+  updateSelection(new Set([link.dataset.topic]))
  })
 }
 brief.addEventListener('input',refreshContact);
