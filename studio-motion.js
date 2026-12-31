@@ -135,7 +135,7 @@ function measure(){
  if(!raf&&progress!==target)raf=requestAnimationFrame(tick)
 }
 function jump(i){
- if(i>2||still){$('#projects').scrollIntoView({behavior:still?'instant':'smooth'});return}
+ if(i>2||still){$('#services').scrollIntoView({behavior:still?'instant':'smooth'});return}
  const y=container.getBoundingClientRect().top+scrollY;
  scrollTo({top:y+[0,.409,.94][i]*(container.offsetHeight-stage.offsetHeight),behavior:'smooth'})
 }

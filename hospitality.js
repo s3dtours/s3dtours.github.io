@@ -98,20 +98,50 @@ choices.forEach(b=>b.onclick=()=>{
 });
 next.onclick=()=>{step=(step+1)%4;draw()};
 back.onclick=()=>{step=Math.max(0,step-1);draw();if(back.hidden)next.focus({preventScroll:true})};
-const needs=$$('.interest button');
+const needs=$$('.interest button'), brief=$('#brief');
+const topics={
+ custom: ['فكرة مشروع خاص','a custom project'],
+ web: ['موقع أو منصة إلكترونية','a website or platform'],
+ system: ['نظام لإدارة أعمالنا','business software'],
+ auto: ['أتمتة إجراءات العمل','workflow automation'],
+ tour: ['محاكاة ثلاثية الأبعاد','a 3D simulation'],
+ coffee: ['نظام ضيافة ذكية','a smart hospitality system']
+};
+const subjectLink=$('#contact a[href^="mailto"]'),waLink=$('#contact a[href*="wa.me/"]');
 function refreshContact(){
- const selected=$('.interest [aria-pressed=true]').dataset.need;
- const topic={
-  tour:lang('إنشاء جولة تفاعلية ثلاثية الأبعاد لمشروعي','a 3D tour of my project'),
-  coffee:lang('تطوير نظام ضيافة لمنشأتي','a custom hospitality system for my organization'),
-  both:lang('المحاكاة التفاعلية والضيافة الذكية لمشروعي','a 3D tour and a hospitality system for my project'),
-  custom:lang('تحويل فكرة خدمة عندنا إلى تجربة رقمية','turning a service into a digital experience')
- }[selected];
- const message=lang('مرحبًا فريق S3D، أود مناقشة ','Hello S3D, I would like to discuss ')+topic+'.';
- $('#contact a[href*="wa.me/"]').href='https://wa.me/966555091760?text='+encodeURIComponent(message);
- $('#contact a[href^="mailto"]').href='mailto:info@s3dtours.com?subject='+encodeURIComponent('S3D Studio | '+$('.interest [aria-pressed=true]').textContent)+'&body='+encodeURIComponent(message)
+ const selected=needs.filter(b=>b.getAttribute('aria-pressed')==='true');
+ const custom=selected[0].dataset.need==='custom';
+ const subject=selected.map(b=>b.textContent).join(' + ');
+ const items=selected.map(b=>lang(...topics[b.dataset.need]));
+ const topic=items.length===1?items[0]:items.slice(0,-1).join(lang('، ', ', '))+lang(' و',' and ')+items[items.length-1];
+ const opening=custom?lang('مرحبًا فريق S3D، عندي فكرة مشروع وأود مناقشتها معكم.','Hello S3D, I have a project idea I’d like to discuss.'):lang('مرحبًا فريق S3D، أود مناقشة ','Hello S3D, I’m interested in ')+topic+'.';
+ const detail=brief.value.trim();
+ const message=opening+(detail?'\n\n'+detail:'');
+ const encode=text=>encodeURIComponent(text.replace(/[\uD800-\uDFFF]/gu,'\uFFFD'));
+ waLink.href='https://wa.me/966555091760?text='+encode(message);
+ subjectLink.href='mailto:info@s3dtours.com?subject='+encode('S3D Studio | '+subject)+'&body='+encode(message.replace(/\r?\n/g,'\r\n'));
 }
-needs.forEach(b=>b.onclick=()=>{needs.forEach(v=>v.setAttribute('aria-pressed',String(v===b)));refreshContact()});
+function updateSelection(keys){
+ if(!keys.size) keys.add('custom');
+ needs.forEach(el=>el.setAttribute('aria-pressed',String(keys.has(el.dataset.need))));
+ refreshContact()
+}
+needs.forEach(b=>b.onclick=()=>{
+ const key=b.dataset.need, keys=new Set();
+ if(key!=='custom'){
+  for(const n of needs)if(n.dataset.need!=='custom'&&n.getAttribute('aria-pressed')==='true')keys.add(n.dataset.need);
+  if(keys.has(key))keys.delete(key);else keys.add(key)
+ }
+ updateSelection(keys)
+});
+for(const link of $$('.offers a[data-topic]')){
+ link.addEventListener('click',ev=>{
+  if(ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
+  updateSelection(new Set([link.dataset.topic]))
+ })
+}
+brief.addEventListener('input',refreshContact);
+window.addEventListener('pageshow',refreshContact);
 function update(){draw();refreshContact()}
 window.addEventListener('studio-locale',update);update()
 })();
