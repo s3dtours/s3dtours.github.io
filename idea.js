@@ -168,8 +168,38 @@ function controls(){
  '<label class="ib-label" for="ideaNote">'+t('فكرتك بكلماتك','Your idea in your own words')+' <small>'+t('(اختياري)','(optional)')+'</small></label>'+
  '<textarea id="ideaNote" maxlength="350" dir="auto" rows="2" placeholder="'+t('وش المشكلة اللي تبي تحلّها؟ ومن بيستخدم المشروع؟','What problem are you solving and who will use it?')+'"></textarea>'+
  '<button type="button" class="ib-primary" data-do="review">'+t('راجع رسالتك','Review message')+arrow+'</button>';
- return '<div class="ib-question"><h3>'+t('رسالتك لفريقنا','Message to our team')+'</h3><button class="ib-copy" type="button" data-do="copy">'+icon('copy')+'<span>'+t('نسخ','Copy')+'</span></button></div>'+
- '<div class="ib-text" dir="auto" tabindex="0"></div><p class="ib-tip">'+t('يفتح واتساب بالرسالة جاهزة، وأنت ترسلها متى ما حبيت.','WhatsApp opens with your draft. You decide when to send it.')+'</p>';
+ return '<div class="ib-question"><h3>'+t('رسالتك لفريقنا','Message to our team')+'</h3><button class="ib-copy" type="button">'+icon('copy')+'<span>'+t('نسخ','Copy')+'</span></button></div>'+
+ '<div class="ib-copy-status" role="status"></div><div class="ib-text" dir="auto" tabindex="0"></div><p class="ib-tip">'+t('يفتح واتساب بالرسالة جاهزة، وأنت ترسلها متى ما حبيت.','WhatsApp opens with your draft. You decide when to send it.')+'</p>';
+}
+function showBrief(){
+ const text=get('.ib-text'),button=get('.ib-copy'),status=get('.ib-copy-status');
+ text.textContent=message();
+ function feedback(ok){
+  if(!text.isConnected)return;
+  status.textContent='';
+  if(ok)return;
+  const range=document.createRange(),selection=window.getSelection();
+  range.selectNodeContents(text);
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  status.textContent=t('تعذّر النسخ التلقائي. انسخ الرسالة يدويًا.','Automatic copy failed. Copy the message manually.');
+ }
+ const done=t('تم النسخ','Copied');
+ if(window.customElements?.get('moody-copy')){
+  const copy=document.createElement('moody-copy');
+  copy.setAttribute('label',button.textContent);
+  copy.setAttribute('done',done);
+  // Pass the exact visible draft as a property, never as markup.
+  copy.text=text.textContent;
+  copy.addEventListener('copy',e=>{if(typeof e.detail?.ok==='boolean')feedback(e.detail.ok)});
+  button.replaceWith(copy);
+ }else{
+  const label=button.querySelector('span'),initial=label.textContent;
+  button.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(text.textContent);label.textContent=done;feedback(true)}
+   catch{label.textContent=initial;feedback(false)}
+  });
+ }
 }
 function paint(move=false){
  section.dataset.phase=step;
@@ -183,7 +213,7 @@ function paint(move=false){
  wa.classList.toggle('ib-primary',step===2);
  wa.innerHTML=icon('chat')+ (step===0?t('أفضّل أشرحها على واتساب','Chat directly on WhatsApp'):t('فتح واتساب بالرسالة','Open in WhatsApp'));
  if(step===1)get('#ideaNote').value=state.note;
- if(step===2)get('.ib-text').textContent=message();
+ if(step===2)showBrief();
  get('.ib-phone span').textContent=t('اتصل بالفريق','Call us');
  updateDraft();
  if(move){
@@ -195,7 +225,7 @@ section.addEventListener('input',e=>{
  if(e.target.id!=='ideaNote')return;
  state.note=e.target.value;updateDraft()
 });
-host.addEventListener('click',async e=>{
+host.addEventListener('click',e=>{
  const b=e.target.closest('button');
  if(!b)return;
  const k=b.dataset.kind,f=b.dataset.feature,a=b.dataset.do;
@@ -206,13 +236,6 @@ host.addEventListener('click',async e=>{
  }
  if(a==='review'&&step===1){step=2;paint(true)}
  if(a==='back'&&step>0){step--;paint(true)}
- if(a==='copy'&&step===2){
-  const label=b.querySelector('span');
-  try{await navigator.clipboard.writeText(message());label.textContent=t('تم النسخ','Copied')}
-  catch{
-   const range=document.createRange();range.selectNodeContents(get('.ib-text'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);label.textContent=t('انسخ النص المحدد','Copy selected text')
-  }
- }
 });
 document.addEventListener('click',e=>{
  if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
