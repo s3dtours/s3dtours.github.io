@@ -5,6 +5,7 @@
  const el=s=>host.querySelector(s),list=el('.sx-list'),view=el('.sx-view');
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar;
  const icons={
+  arrow:'M4 12h16m-7-7 7 7-7 7',
   home:'M2 11 12 3l10 8M5 9v12h14V9m-9 12v-7h4v7',
   mall:'M4 11v10h16V11M2 9l3-6h14l3 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM10 21v-6h4v6',
   office:'M3 21h18M5 21V3h10v18m0-12h5v12M8 7h.2m3.5 0h.2M8 11h.2m3.5 0h.2M8 15h.2m3.5 0h.2',
@@ -18,13 +19,17 @@
  };
  const glyph=key=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[key]+'"/></svg>';
  const sectors=[
-  ['home','مشاريع سكنية','Residential'],
-  ['mall','مراكز تجارية','Shopping centres'],
-  ['office','مقار الشركات','Corporate offices'],
-  ['event','معارض وفعاليات','Events'],
-  ['map','أسواق ووجهات','Destinations'],
-  ['hotel','فنادق ومنتجعات','Hotels & resorts']
+  ['home','مشاريع سكنية','Residential','booking'],
+  ['mall','مراكز تجارية','Shopping centres','operations'],
+  ['office','مقار الشركات','Corporate offices','booking'],
+  ['event','معارض وفعاليات','Events','events'],
+  ['map','أسواق ووجهات','Destinations','guide'],
+  ['hotel','فنادق ومنتجعات','Hotels & resorts','booking']
  ];
+ const idea=document.createElement('a');
+ idea.className='sx-idea';
+ idea.href='#contact';
+ view.after(idea);
  let sector=0,a=0,b=0,phase=0;
  const line=(icon,label,value,code=false)=>'<div class="sx-line">'+glyph(icon)+'<span>'+label+'</span><b'+(code?' dir="ltr" class="sx-code"':'')+'>'+value+'</b></div>';
  const heading=(name,detail)=>'<h3>'+name+'</h3><p>'+detail+'</p>';
@@ -53,7 +58,7 @@
    hotel?t('اختر نشاطًا ووقتًا لعرضهما في جدول الفريق.','Pick an activity and add it to the team schedule.'):t('اختر وحدة من المخطط وموعدًا لمعاينتها.','Pick an apartment and a time for your visit.'))+
    (hotel?'':floor())+options('a',label,units)+options('b',when,slots)+
    (hotel?box(line('event',t('جدول الفريق','Team schedule'),phase?units[a]+' · '+slots[b]:t('لا حجوزات','No bookings'))):'')+
-   (phase?success(hotel?t('أُضيف الحجز إلى الجدول','Added to the schedule'):t('تأكّد حجز المعاينة','Viewing confirmed')+' · <bdi>'+units[a]+' · '+slots[b]+'</bdi>'):action(hotel?t('تأكيد الحجز','Book activity'):t('تأكيد المعاينة','Book viewing')))
+   (phase?success(hotel?t('أُضيف الحجز إلى الجدول','Added to the schedule'):t('تم حجز المعاينة','Viewing confirmed')+' · <bdi>'+units[a]+' · '+slots[b]+'</bdi>'):action(hotel?t('تأكيد الحجز','Book activity'):t('تأكيد المعاينة','Book viewing')))
  }
  function content(){
   switch(sector){
@@ -88,6 +93,13 @@
  }
  function render(focusKey){
   view.innerHTML=content();
+  if(!focusKey){
+   const [key,,,kind]=sectors[sector],label=t('أبغى هالفكرة لمشروعي','Use this idea for my project');
+   idea.dataset.idea=kind;
+   idea.dataset.exampleId=key;
+   idea.innerHTML='<span>'+label+'</span>'+glyph('arrow');
+   idea.setAttribute('aria-label',label+' — '+view.querySelector('h3').textContent);
+  }
   if(focusKey){
    const target=view.querySelector('button[data-sx="'+focusKey+'"]')||view.querySelector('.sx-result');
    if(target){if(target.classList.contains('sx-result'))target.tabIndex=-1;target.focus({preventScroll:true})}
