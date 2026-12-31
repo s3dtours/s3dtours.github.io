@@ -42,6 +42,68 @@ html[lang] #cinema .btn:not(.o)::after{content:none}
 }
 @media(max-width:350px){header>.btn[href]{display:none}.studio-nav.expanded a.mobile-contact{display:block}}
 @media(min-width:351px){.studio-nav .mobile-contact{display:none}}
+/* Theme switch. The document theme also drives the initial, saved pose. */
+header .preferences{padding-block:0}
+header #nightToggle{
+  width:64px;height:44px;flex:none;padding:0;background:transparent;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+header #nightToggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+@media(min-width:481px){header #nightToggle{margin-left:5px}}
+#nightToggle .sleep-switch{
+  display:block;width:60px;height:auto;aspect-ratio:108/60;pointer-events:none;
+  fill:none;stroke:none;overflow:visible
+}
+@media(max-width:900px){
+  header #nightToggle{width:58px}
+  #nightToggle .sleep-switch{width:54px}
+}
+@media(max-width:379px){
+  header #nightToggle{width:52px}
+  #nightToggle .sleep-switch{width:48px}
+}
+.sleep-bed{fill:#e4e3e0}
+.sleep-cover{transform:translateX(-74px)}
+.sleep-peek,.sleep-closed{opacity:0}
+[data-theme=dark] .sleep-bed{fill:#292931}
+[data-theme=dark] .sleep-slide{transform:translateX(48px)}
+[data-theme=dark] .sleep-turn{transform:rotate(90deg)}
+[data-theme=dark] .sleep-open{opacity:0;transform:scaleY(.18)}
+[data-theme=dark] .sleep-closed{opacity:1}
+[data-theme=dark] .sleep-cover{transform:translateX(0)}
+[data-theme=dark] #nightToggle:active .sleep-peek{opacity:1}
+[data-theme=dark] #nightToggle:active .sleep-lid{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  #nightToggle:active .sleep-head{transform:scale(.94,.9)}
+  .sleep-bed{transition:fill .24s}
+  .sleep-head,.sleep-gaze{transition:transform .16s}
+  .sleep-slide{transition:transform .46s cubic-bezier(.45,0,.18,1.08)}
+  .sleep-turn{transition:transform .45s cubic-bezier(.34,0,.2,1.1)}
+  .sleep-cover{transition:transform .32s cubic-bezier(.35,0,.4,1)}
+  .sleep-open{transition:opacity .1s .16s,transform .36s .18s}
+  .sleep-closed{transition:opacity .1s .12s}
+  [data-theme=dark] .sleep-cover{transition:transform .42s .12s cubic-bezier(.25,.2,.24,1.08)}
+  [data-theme=dark] .sleep-turn{transition-delay:.045s}
+  [data-theme=dark] .sleep-open{transition:opacity .1s .22s,transform .26s .04s}
+  [data-theme=dark] .sleep-closed{transition-delay:.25s}
+  [data-theme=dark] .sleep-breathe{animation:coverRise 2.7s .55s ease-in-out infinite}
+  [data-theme=light] #nightToggle.switched .sleep-wink{animation:wakeWink .82s ease-in-out}
+  @media(hover:hover) and (pointer:fine){
+    [data-theme=light] #nightToggle:hover .sleep-gaze{transform:translate(2px,-1px)}
+    [data-theme=dark] #nightToggle.peeking .sleep-peek{opacity:1}
+    [data-theme=dark] #nightToggle.peeking .sleep-lid{opacity:0}
+    [data-theme=dark] #nightToggle.peeking .sleep-turn{transform:rotate(84deg);transition-duration:.18s}
+  }
+}
+@keyframes coverRise{50%{transform:translateX(3.1px)}}
+@keyframes wakeWink{
+  0%,35%{transform:scaleY(.35)}
+  52%{transform:scaleY(.8)}
+  66%{transform:scaleY(.14)}
+  90%{transform:scaleY(1.08)}
+  100%{transform:scaleY(1)}
+}
+
 /* Hospitality */
 #hospitality{background:var(--cafe-bg);padding:clamp(68px,8vw,124px) 0}
 .service-layout{display:grid;grid-template-columns:1fr 1.08fr;gap:0 clamp(44px,6.3vw,100px);align-items:center;max-width:1280px;padding-inline:clamp(24px,5vw,62px)}
