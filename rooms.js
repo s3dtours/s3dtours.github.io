@@ -21,7 +21,11 @@ function init(){
  ][zone]
  return own?{w:5,h:4,f:0,items:[]}:{w,h,f:(zone+unit)%4,items:items.map(([k,x,y,a=0])=>({k,x,y,a}))}
 }
-const dim=o=>{const d=o.photo?[o.pw,o.pd]:pieces[o.k].slice(2);return o.a%2?d.reverse():d}
+const dim=o=>{
+ if(!o.photo)return o.a%2?pieces[o.k].slice(2).reverse():pieces[o.k].slice(2)
+ const a=o.a*Math.PI/2,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a))
+ return [c*o.pw+s*o.pd,s*o.pw+c*o.pd]
+}
 const fmt=n=>+n.toFixed(2)
 function fits(o){
  const [w,h]=dim(o)
@@ -108,11 +112,271 @@ function isolate(c,outline){
  out.getContext('2d').drawImage(tmp,-x0,-y0)
  return out
 }
+// Visual hull in local coordinates. X = width, Y = up, Z = toward the front.
+function reconstruct(front,views,kind){
+ const N=64,L=N+2,D=L*L
+ function mask(src){
+  if(!src)return null
+  const b=surface(N,N),ctx=b.getContext('2d')
+  ctx.drawImage(src,0,0,N,N)
+  const data=ctx.getImageData(0,0,N,N).data
+  const m=new Uint8Array(N*N)
+  for(let i=0;i<m.length;i++)m[i]=data[i*4+3]>104?1:0
+  return m
+ }
+ const f=mask(front),right=mask(views.right),left=mask(views.left),back=mask(views.back)
+ const cells=new Uint8Array(D*L)
+ const row=y=>f.subarray(y*N,(y+1)*N).reduce((a,b)=>a+b,0)/N
+ const feet=row(60)<.65&&row(57)<.66
+ if(kind==='auto')kind=feet?(row(36)<.55?'table':'seat'):'box'
+ const flank=right||left
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const i=(N-y-1)*N
+  if(!f[i+x]||back&&!back[i+N-1-x])continue
+  const h=(y+.5)/N,edge=Math.abs((x+.5)/N-.5)
+  for(let z=0;z<N;z++){
+   const depth=(z+.5)/N
+   if(right&&!right[i+N-1-z]||left&&!left[i+z])continue
+   if(!flank){
+    if(kind==='seat'&&h>.47&&depth>.24-.13*h&&(edge<.375||h>.68))continue
+    if(kind==='bed'&&h>.5&&depth>.14)continue
+    if((kind==='seat'||kind==='table')&&feet&&h<(kind==='seat'?.19:.78)&&depth>.14&&depth<.86)continue
+    if(kind==='round'&&edge*edge+(depth-.5)**2>.25)continue
+   }
+   cells[(z+1)*D+(y+1)*L+x+1]=1
+  }
+ }
+ // Shared vertices make all sides continuous. Smooth only the boundary.
+ const ids=new Int32Array(D*L),xyz=[],tri=[]
+ function vertex(v){
+  if(ids[v])return ids[v]-1
+  const id=xyz.length/3;ids[v]=id+1
+  xyz.push((v%L-1)/N-.5,(Math.floor(v/L)%L-1)/N-.5,(Math.floor(v/D)-1)/N-.5)
+  return id
+ }
+ function face(q,a,b){
+  const i=vertex(q),j=vertex(q+a),k=vertex(q+a+b),l=vertex(q+b)
+  tri.push(i,j,k,i,k,l)
+ }
+ for(let q=D;q<cells.length-D;q++)if(cells[q]){
+  if(!cells[q-1])face(q,D,L)
+  if(!cells[q+1])face(q+1,L,D)
+  if(!cells[q-L])face(q,1,D)
+  if(!cells[q+L])face(q+L,D,1)
+  if(!cells[q-D])face(q,L,1)
+  if(!cells[q+D])face(q+D,1,L)
+  if(xyz.length>192000)return null
+ }
+ if(tri.length<72)return null
+ const pos=new Float32Array(xyz),idx=new Uint16Array(tri),sum=new Float32Array(pos.length),counts=new Uint16Array(pos.length/3)
+ function edge(a,b){
+  counts[a]++;a*=3;b*=3
+  sum[a]+=pos[b];sum[a+1]+=pos[b+1];sum[a+2]+=pos[b+2]
+ }
+ for(let k=0;k<4;k++){
+  sum.fill(0);counts.fill(0)
+  for(let i=0;i<idx.length;i+=3){
+   const a=idx[i],b=idx[i+1],c=idx[i+2]
+   edge(a,b);edge(b,c);edge(c,a)
+  }
+  for(let i=0;i<pos.length;i++)pos[i]+=.58*(sum[i]/counts[Math.floor(i/3)]-pos[i])
+ }
+ const normals=new Float32Array(pos.length)
+ for(let i=0;i<idx.length;i+=3){
+  const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3
+  const x=pos[b]-pos[a],y=pos[b+1]-pos[a+1],z=pos[b+2]-pos[a+2],u=pos[c]-pos[a],v=pos[c+1]-pos[a+1],w=pos[c+2]-pos[a+2]
+  for(let j=i;j<i+3;j++){
+   const p=idx[j]*3
+   normals[p]+=y*w-z*v;normals[p+1]+=z*u-x*w;normals[p+2]+=x*v-y*u
+  }
+ }
+ for(let i=0;i<normals.length;i+=3){
+  const l=Math.hypot(normals[i],normals[i+1],normals[i+2])||1
+  normals[i]/=l;normals[i+1]/=l;normals[i+2]/=l
+ }
+ const atlas=surface(1024,1024),ctx=atlas.getContext('2d')
+ const tex=surface(48,48),m=tex.getContext('2d')
+ m.drawImage(front,0,0,48,48)
+ const a=m.getImageData(0,0,48,48).data
+ let R=0,G=0,B=0,T=0
+ for(let i=0;i<a.length;i+=4)if(a[i+3]>180){R+=a[i];G+=a[i+1];B+=a[i+2];T++}
+ if(!T)return null
+ const base=[R/T,G/T,B/T].map(Math.round)
+ ctx.fillStyle='rgb('+base.join(',')+')';ctx.fillRect(0,0,1024,1024)
+ ctx.drawImage(front,0,0,512,512)
+ if(views.back)ctx.drawImage(views.back,512,0,512,512)
+ if(flank){
+  for(let j=0;j<2;j++){
+   const source=j?views.left:views.right
+   ctx.save();ctx.translate(512*j+(source?0:512),512);ctx.scale(source?1:-1,1)
+   ctx.drawImage(source||views.left||views.right,0,0,512,512);ctx.restore()
+  }
+ }
+ return {pos,normals,idx,atlas,base}
+}
+let gpu=null,unavailable=false
+function renderer(){
+ if(gpu||unavailable)return gpu
+ const output=surface(640,640)
+ const gl=output.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false,powerPreference:'low-power'})
+ if(!gl){unavailable=true;return}
+ output.addEventListener('webglcontextlost',()=>{gpu=null;unavailable=true})
+ const program=gl.createProgram()
+ function shader(type,src){
+  const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh)
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+  gl.attachShader(program,sh)
+ }
+ shader(gl.VERTEX_SHADER,`
+ attribute vec3 p,n;
+ uniform vec3 dims,ex,ey,ez;
+ varying vec3 point,normal,lightN;
+ void main(){
+   vec3 world=p*dims;
+   gl_Position=vec4(dot(world,ex),dot(world,ey),-dot(world,ez),1.);
+   point=p+0.5;normal=n;
+   vec3 nn=normalize(n/dims);
+   lightN=vec3(dot(nn,normalize(ex)),dot(nn,normalize(ey)),dot(nn,normalize(ez)));
+ }`)
+ shader(gl.FRAGMENT_SHADER,`
+ precision mediump float;
+ varying vec3 point,normal,lightN;
+ uniform sampler2D atlas;
+ uniform vec3 base;
+ void main(){
+   vec3 N=normalize(normal);
+   float y=1.-point.y;
+   vec2 uv=N.z>0.?vec2(point.x,y)*.5:vec2(1.-point.x*.5,y*.5);
+   vec2 side=N.x>0.?vec2(1.-point.z,y)*.5+vec2(0.,.5):vec2(point.z,y)*.5+.5;
+   vec3 weights=pow(abs(N),vec3(4.));
+   weights/=max(.001,weights.x+weights.y+weights.z);
+   vec3 col=texture2D(atlas,uv).rgb*weights.z+texture2D(atlas,side).rgb*weights.x+base*weights.y;
+   float shade=.73+.45*max(0.,dot(normalize(lightN),normalize(vec3(-.45,.8,.65))));
+   gl_FragColor=vec4(col*shade*(.86+.14*point.y),1.);
+ }`)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Shader link')
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
+ const bufs=['p','n'].map(name=>{
+  const b=gl.createBuffer(),i=gl.getAttribLocation(program,name)
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(i);return b
+ })
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ const uniforms={}
+ for(const name of ['dims','ex','ey','ez','base'])uniforms[name]=gl.getUniformLocation(program,name)
+ let active=null
+ gpu=(mesh,dims,axes)=>{
+  if(active!==mesh){
+   active=mesh
+   for(let i=0;i<2;i++){
+    gl.bindBuffer(gl.ARRAY_BUFFER,bufs[i]);gl.bufferData(gl.ARRAY_BUFFER,i?mesh.normals:mesh.pos,gl.STATIC_DRAW)
+   }
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.idx,gl.STATIC_DRAW)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,mesh.atlas)
+   gl.generateMipmap(gl.TEXTURE_2D)
+   gl.uniform3fv(uniforms.base,mesh.base.map(x=>x/255))
+  }
+  gl.uniform3fv(uniforms.dims,dims)
+  ;['ex','ey','ez'].forEach((name,i)=>gl.uniform3fv(uniforms[name],axes[i]))
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawElements(gl.TRIANGLES,mesh.idx.length,gl.UNSIGNED_SHORT,0)
+  return output
+ }
+ return gpu
+}
+// Software z-buffer for devices where WebGL is disabled.
+function software(mesh,dims,axes,size){
+ const c=surface(size,size),ctx=c.getContext('2d'),img=ctx.createImageData(size,size)
+ const zbuf=new Float32Array(size*size).fill(-2),{pos,idx,normals:n,atlas}=mesh
+ const tex=mesh.tex??=atlas.getContext('2d').getImageData(0,0,1024,1024).data
+ const coord=mesh.coord??=new Float32Array(pos.length),rgb=mesh.rgb??=new Float32Array(pos.length)
+ for(let i=0;i<pos.length;i+=3){
+  const x=pos[i]*dims[0],y=pos[i+1]*dims[1],z=pos[i+2]*dims[2]
+  for(let j=0;j<3;j++){
+   const a=axes[j],d=x*a[0]+y*a[1]+z*a[2]
+   coord[i+j]=j===2?d:(1+(j?-d:d))*size*.5
+  }
+  const nx=n[i],ny=n[i+1],nz=n[i+2],s=Math.abs(nx)>Math.abs(nz)
+  const u=s?(nx>0?.5-pos[i+2]:1.5+pos[i+2]):(nz>0?.5+pos[i]:1.5-pos[i]),v=(s?1.5:.5)-pos[i+1]
+  const k=(Math.min(1023,v*512|0)*1024+Math.min(1023,u*512|0))*4
+  const shade=.85+.22*ny-.11*nx
+  for(let j=0;j<3;j++)rgb[i+j]=shade*(Math.abs(ny)>.73?mesh.base[j]:tex[k+j])
+ }
+ const p=coord
+ for(let t=0;t<idx.length;t+=3){
+  const a=idx[t]*3,b=idx[t+1]*3,d=idx[t+2]*3
+  const x=p[a],y=p[a+1],dx=p[b]-x,dy=p[b+1]-y,ex=p[d]-x,ey=p[d+1]-y,det=dx*ey-ex*dy
+  if(det>=-.000001)continue
+  const x0=Math.max(0,Math.ceil(Math.min(x,p[b],p[d]))),x1=Math.min(size-1,Math.max(x,p[b],p[d]))
+  const y0=Math.max(0,Math.ceil(Math.min(y,p[b+1],p[d+1]))),y1=Math.min(size-1,Math.max(y,p[b+1],p[d+1]))
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+   const u=((i-x)*ey-(j-y)*ex)/det,v=((j-y)*dx-(i-x)*dy)/det,w=1-u-v
+   if(Math.min(w,u,v)<-.0001)continue
+   const k=j*size+i,z=p[a+2]*w+p[b+2]*u+p[d+2]*v
+   if(z<zbuf[k])continue
+   zbuf[k]=z
+   for(let l=0;l<3;l++)img.data[k*4+l]=rgb[a+l]*w+rgb[b+l]*u+rgb[d+l]*v
+   img.data[k*4+3]=255
+  }
+ }
+ ctx.putImageData(img,0,0);return c
+}
+function modelFrame(o,angle,elevation,room=false,moving=false){
+ const dims=[o.pw,o.ph,o.pd],span=Math.hypot(...dims)*1.045
+ const k=2/span,cs=Math.cos(angle),sn=Math.sin(angle),up=Math.sin(elevation),co=Math.cos(elevation)
+ const axes=[[cs*k,0,-sn*k],[-sn*up*k,co*k,-cs*up*k],[sn*co*k,up*k,cs*co*k]]
+ let out
+ try{out=renderer()?.(o.mesh,dims,axes)}catch{unavailable=true}
+ if(!out)out=software(o.mesh,dims,axes,moving?230:400)
+ return {out,span}
+}
+function inRoom(o,u,v){
+ const tilt=top?Math.PI/2:Math.atan(Math.SQRT1_2)
+ const angle=(top?0:Math.PI/4)+o.a*Math.PI/2
+ const [x,y]=proj(o.x+u/2,o.y+v/2,top?0:o.ph/2)
+ const tag=[o.a,top,o.pw,o.ph,o.pd].join('/')
+ if(o.cache?.tag!==tag){
+  const {out,span}=modelFrame(o,angle,tilt,true)
+  const c=o.cache?.c||surface(400,400),ctx=c.getContext('2d');ctx.clearRect(0,0,400,400);ctx.drawImage(out,0,0,400,400)
+  o.cache={c,span,tag}
+ }
+ const width=o.cache.span*sc*(top?1:Math.sqrt(1.5)),left=x-width/2,upper=y-width/2
+ g.drawImage(o.cache.c,left,upper,width,width)
+ o.hit=[left,upper,width]
+}
+function orbit(o){
+ const box=$('dialog'),body=$('#photoBody')
+ box.showModal();box.scrollTop=0
+ body.innerHTML='<p>'+t('اسحب يمين ويسار للدوران، وفوق وتحت لتغيير زاوية النظر.','Drag sideways to rotate and vertically to tilt.')+'</p><div class="orbit"></div><div class="row tools">'+[t('أمام','Front'),t('يمين','Right'),t('خلف','Back'),t('يسار','Left'),t('أعلى','Top')].map(l=>'<button>'+l+'</button>').join('')+'</div><p dir="ltr">'+[o.pw,o.pd,o.ph].map(x=>Math.round(x*100)).join(' × ')+' cm</p><p>'+t('مجسّم تقريبي. الأجزاء غير المصوّرة تقديرية.','Approximate model. Unseen surfaces are estimated.')+'</p><button type="button" class="gold">'+t('رجوع للغرفة','Back to room')+'</button>'
+ let yaw=Math.PI/4+o.a*Math.PI/2,pitch=.33,frame=0,move=null
+ const frameBox=body.querySelector('.orbit')
+ function draw(){
+  frame=0
+  if(!box.open||!frameBox.isConnected)return
+  const {out}=modelFrame(o,yaw,pitch,false,!!move)
+  if(frameBox.firstChild!==out)frameBox.replaceChildren(out)
+ }
+ function refresh(){if(!frame)frame=requestAnimationFrame(draw)}
+ frameBox.onpointerdown=e=>{if(move)return;move=[e.clientX,e.clientY,yaw,pitch,e.pointerId];frameBox.setPointerCapture(e.pointerId)}
+ frameBox.onpointermove=e=>{
+  if(!move||move[4]!==e.pointerId)return
+  yaw=move[2]-(e.clientX-move[0])*.014
+  pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,move[3]+(e.clientY-move[1])*.011))
+  refresh()
+ }
+ frameBox.onlostpointercapture=()=>{move=null;refresh()}
+ body.querySelectorAll('.tools button').forEach((b,i)=>b.onclick=()=>{yaw=i*Math.PI/2;pitch=i===4?Math.PI/2:0;refresh()})
+ body.querySelector('.gold').onclick=()=>box.close()
+ draw()
+}
+
 function mountCamera(){
  const camera=t('صوّر أثاثك','Take a photo'),album=t('من الاستديو','From library')
  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'
  $('aside').insertAdjacentHTML('afterbegin','<div class="shots"><button type="button" class="gold">'+icon+camera+'</button><button type="button">'+album+'</button><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="environment" hidden></div>')
- $('.edit .row').insertAdjacentHTML('beforeend',btn('measure',t('المقاسات','Size')))
+ $('.edit .row').insertAdjacentHTML('beforeend',btn('measure',t('عدّل المجسّم','Edit model'))+btn('orbit',t('عرض 360°','View 360°')))
+ $('.edit').insertAdjacentHTML('beforeend','<div class="spin" hidden><label>'+t('دوران المجسّم','Model rotation')+' <output></output></label><input dir="ltr" type="range" aria-label="'+t('دوران المجسّم','Model rotation')+'" min="0" max="360" step="1"></div>')
  root.querySelector('.foot').insertAdjacentHTML('afterend','<dialog class="photoBox" aria-labelledby="picTitle"><div class="row"><h3 id="picTitle">'+t('أثاثي في الغرفة','My furniture')+'</h3><button class="x" aria-label="'+t('إغلاق','Close')+'">×</button></div><div id="photoBody"></div><p class="privacy">'+t('الصورة تبقى على جهازك وتختفي من التصميم عند تحديث الصفحة.','The image stays on your device and resets on reload.')+'</p></dialog>')
  const box=$('dialog'),[live,library]=root.querySelectorAll('.shots button'),[file,native]=root.querySelectorAll('.shots input')
  box.onclose=()=>{if(box.open||!box.isConnected)return;captureSeq++;stopCamera();draft=null;box.querySelector('#photoBody').replaceChildren()}
@@ -162,16 +426,61 @@ function editPhoto(existing,image=existing.photo){
  const box=$('dialog'),body=$('#photoBody')
  if(!box.open)box.showModal();box.scrollTop=0
  const field=(id,label,val)=>'<label>'+label+'<input type="number" name="'+id+'" inputmode="numeric" dir="ltr" required min="5" max="2000" step="1" value="'+val+'"></label>'
- body.innerHTML='<p id="tip">'+t('تظهر القطعة كصورة داخل الغرفة. أدخل مقاساتها الفعلية بالسنتيمتر.','The item appears as a photo in your room. Enter its actual size in cm.')+'</p><canvas></canvas><div class="tools row"><button>'+t('عزل الخلفية','Cut out')+'</button><button>'+t('تحديد يدوي','Trace')+'</button><button>'+t('الأصل','Original')+'</button></div><form>'+
+ body.innerHTML='<p id="tip">'+t('نولّد مجسّمًا تقريبيًا من الصورة. صحّح حدود القطعة والمقاسات بالسنتيمتر، خصوصًا العمق.','We generate an approximate 3D model. Check the outline and measurements in cm, especially depth.')+'</p><canvas></canvas><div class="tools row"><button>'+t('عزل الخلفية','Cut out')+'</button><button>'+t('تحديد يدوي','Trace')+'</button><button>'+t('الأصل','Original')+'</button></div><form>'+
  field('wide',t('العرض (سم)','Width (cm)'),Math.round((existing?.pw??.9)*100))+field('deep',t('العمق (سم)','Depth (cm)'),Math.round((existing?.pd??.75)*100))+
- '<span class="note" role="status"></span><button class="gold">'+(existing?t('حفظ التعديل','Save changes'):t('حطّها في الغرفة','Place in room'))+'</button></form>'
+ field('high',t('الارتفاع (سم)','Height (cm)'),Math.round((existing?.ph??.9)*100))+'<span class="note" role="status"></span><button class="gold">'+(existing?t('حفظ التعديل','Save changes'):t('أضف المجسّم للغرفة','Add 3D model'))+'</button></form>'
  const view=body.querySelector('canvas'),ctx=view.getContext('2d'),[auto,trace,reset]=body.querySelectorAll('.tools button'),note=body.querySelector('.note')
+ const views={...existing?.views}
+ const helper=document.createElement('div')
+ helper.className='assist'
+ helper.innerHTML='<select aria-label="'+t('شكل القطعة','Shape')+'">'+[['تلقائي','Auto shape'],['كرسي أو كنبة','Chair or sofa'],['خزانة أو صندوق','Cabinet or box'],['طاولة','Table'],['سرير','Bed'],['دائري','Round']].map((x,i)=>'<option value="'+['auto','seat','box','table','bed','round'][i]+'">'+t(...x)+'</option>').join('')+'</select><details'+(Object.keys(views).length?' open':'')+'><summary>'+t('دقّة أعلى · أضف زوايا أخرى','Improve accuracy · Add views')+'</summary><p>'+t('صوّر كل جهة بشكل مستقيم أمام خلفية سادة، بنفس ارتفاع الكاميرا. اضغط الصورة لحذفها.','Shoot each face straight on against a plain background, keeping the camera level. Tap a thumbnail to remove it.')+'</p><div class="row"></div></details>'
+ const form=body.querySelector('form')
+ form.before(helper)
+ const type=helper.querySelector('select')
+ type.value=existing?.kind||'auto'
+ let busy=0
+ for(const [name,label] of [['right',t('يمين','Right')],['back',t('الخلف','Back')],['left',t('يسار','Left')]]){
+  const b=document.createElement('button'),file=document.createElement('input')
+  file.type='file';file.accept='image/*';file.hidden=true
+  function refresh(){
+   b.replaceChildren()
+   if(views[name]){
+    const thumb=surface(52,42);thumb.getContext('2d').drawImage(views[name],0,0,52,42);b.append(thumb)
+   }
+   b.append((views[name]?'× ':'+ ')+label)
+  }
+  b.type='button';refresh()
+  b.onclick=()=>{if(views[name]){delete views[name];refresh()}else file.click()}
+  file.onchange=async()=>{
+   const f=file.files[0];file.value='';if(!f)return
+   const url=URL.createObjectURL(f),im=new Image()
+   busy++;b.disabled=true
+   try{
+    im.src=url;await im.decode()
+    if(f.type==='image/svg+xml'||!im.naturalWidth)throw Error()
+    const src=scalePhoto(im,im.naturalWidth,im.naturalHeight)
+    views[name]=isolate(src)||src
+    refresh()
+   }catch{note.textContent=t('تعذّر فتح الصورة.','Image unavailable.')}
+   finally{URL.revokeObjectURL(url);b.disabled=false;busy--}
+  }
+  helper.querySelector('.row').append(b,file)
+ }
+ let measured=!!existing
+ const estimate=()=>{
+  if(!measured&&draft)form.elements.high.value=Math.max(5,Math.min(300,Math.round(+form.elements.wide.value*draft.height/draft.width)))
+ }
+ form.elements.high.oninput=()=>{measured=true}
+ form.elements.wide.oninput=estimate
+
  let outline=null,pen=null
  function preview(c){
-  draft=c;view.width=c.width;view.height=c.height;ctx.drawImage(c,0,0)
+  draft=c;estimate();view.width=c.width;view.height=c.height;ctx.drawImage(c,0,0)
   outline=null;trace.setAttribute('aria-pressed','false');note.textContent=''
  }
- preview(image)
+ const cutout=existing?image:isolate(image)
+ preview(cutout||image)
+ if(!cutout)note.textContent=t('راجع حدود القطعة واستخدم التحديد اليدوي إذا ظهرت الخلفية.','Trace the outline if the background is still visible.')
  auto.onclick=()=>{
   const cut=isolate(image)
   preview(cut||image)
@@ -206,18 +515,22 @@ function editPhoto(existing,image=existing.photo){
   e.preventDefault();e.stopPropagation()
   if(outline){note.textContent=t('أكمل التحديد أو اختر الأصل.','Finish tracing or choose Original.');return}
   const fields=e.target.elements,pw=+fields.wide.value/100,pd=+fields.deep.value/100
-  const photo=draft
+  if(busy){note.textContent=t('انتظر اكتمال الصور.','Please wait for the photos.');return}
+  const photo=draft,ph=+fields.high.value/100,kind=type.value
+  const mesh=reconstruct(photo,views,kind)
+  if(!mesh){note.textContent=t('تعذّر مطابقة الحدود. راجع القص أو احذف الزوايا غير المتطابقة.','Check the outline or remove mismatched views.');return}
+  const model={pw,pd,ph,kind,views,mesh,photo,cache:null}
   let ok=false
   if(existing){
    const old={...existing}
-   Object.assign(existing,{pw,pd,photo});limit(existing)
+   Object.assign(existing,model);limit(existing)
    if(fits(existing)){sel=existing;ok=true}else Object.assign(existing,old)
-  }else ok=add('photo',{pw,pd,photo})
+  }else ok=add('photo',model)
   if(!ok){
    note.textContent=t('المساحة المتاحة ما تكفي. راجع المقاسات أو أخلِ مكانًا للقطعة.','Not enough space. Check your dimensions or clear a spot.')
    return
   }
-  box.close();update()
+  box.close();update();msg(t('لفّ القطعة من الشريط أو افتح عرض 360°','Use the slider or open the 360° view'))
   canvas.scrollIntoView({block:'center',behavior:'instant'})
  }
 }
@@ -273,6 +586,22 @@ form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}input{width:83px;displa
 @media(min-width:931px){.grid figure{align-self:stretch}.grid figure>canvas{height:100%;position:absolute;inset:0}.grid .cap{z-index:1}}
 @media(max-width:930px){.grid .edit{grid-row:2}.grid .items{grid-row:4}.grid .shots{grid-row:1}}
 @media(max-width:375px){.shots button{font-size:13px;gap:4px}.photoBox{padding:12px}}
+
+.photoBox form{grid-template-columns:repeat(3,minmax(0,1fr))}
+.photoBox label{font-size:12px}
+.photoBox input{padding:6px 3px}
+.photoBox canvas{max-height:25dvh}
+.assist select{width:100%;font-size:16px}
+.assist summary{cursor:pointer;padding-block:9px;font-size:14px;font-weight:600}
+.assist canvas{max-width:50px}
+.edit [data-id=orbit]{background:#ffbf19;color:#262013;font-weight:700}
+.spin{margin-top:8px;display:flex;align-items:center;gap:14px}
+.spin label{white-space:nowrap;font-weight:600}
+.spin input{width:100%;min-width:0;accent-color:#da9200;padding:0;margin:0}
+.orbit{background:radial-gradient(#fffaf0,#e6dece);overflow:hidden;border-radius:16px;touch-action:none;cursor:grab}
+.photoBox .orbit canvas{display:block;background:none;width:100%;height:auto;max-height:none;pointer-events:none}
+.edit .row button{min-width:26%}
+@media(max-width:420px){.photoBox label{font-size:11px}.photoBox{padding:13px}.photoBox .tools button{font-size:13px;padding-inline:6px}}
 
 `
 const btn=(id,name,on)=>'<button type="button" data-id="'+id+'"'+(on===undefined?'':' aria-pressed="'+on+'"')+'>'+name+'</button>'
@@ -360,24 +689,7 @@ function paint(exporting=false){
   }
   if(o.photo){
     if(!top&&sel===o&&!exporting)poly(quad(x,y,.02,u,v),null,"#ffb300",2)
-    const [px,py]=proj(x+u/2,y+v/2),im=o.photo
-    const len=top?u*sc:Math.max(1,Math.min(o.pw*sc,(py+sc*.25-45)*im.width/im.height))
-    const ht=top?v*sc:len*im.height/im.width
-    g.save()
-    if(top){
-      poly(quad(x,y,0,u,v),'#f8f0df','#846845')
-      if(sel===o&&!exporting)poly(quad(x,y,0,u,v),null,'#ffb300',2);g.translate(px,py);g.rotate(a*Math.PI/2)
-      const f=Math.min(sc*o.pw/im.width,sc*o.pd/im.height)
-      g.drawImage(im,-im.width*f/2,-im.height*f/2,im.width*f,im.height*f)
-    }else{
-      const base=py+sc*Math.min(.22,Math.min(u,v)*.3)
-      g.translate(px,base)
-      g.transform(a>1?-1:1,(a%2?-.15:.15)*(a>1?-1:1),0,1,0,0)
-      g.shadowColor='#31201444';g.shadowOffsetY=3;g.shadowBlur=5
-      g.drawImage(im,-len/2,-ht,len,ht)
-      o.hit=[px,base,len,ht]
-    }
-    g.restore()
+    inRoom(o,u,v)
    }else switch(o.k){
    case 'rug':
     B(0,0,0,2,1.45,.01,'#efe0ba');B(.06,.06,.01,1.88,1.33,.01,'#bd6b45');B(.09,.09,.02,1.82,1.27,.01,'#f4e7cc')
@@ -417,8 +729,11 @@ function paint(exporting=false){
 function msg(s){$('.hint').textContent=s}
 function update(){
  paint()
- $('.edit b').innerHTML=sel?(sel.photo?t('أثاثي','My furniture'):t(...pieces[sel.k]))+' · <bdi>'+dim(sel).join(' × ')+' m</bdi>':t('اختر قطعة من الغرفة','Select an item in the room')
- $('[data-id=measure]').hidden=!sel?.photo;for(const id of ['remove','rotate'])$('[data-id='+id+']').disabled=!sel
+ $('.edit b').innerHTML=sel?(sel.photo?t('مجسّمي','My model'):t(...pieces[sel.k]))+' · <bdi>'+(sel.mesh?[sel.pw,sel.pd,sel.ph]:dim(sel)).join(' × ')+' m</bdi>':t('اختر قطعة من الغرفة','Select an item in the room')
+ $('[data-id=orbit]').hidden=$('[data-id=measure]').hidden=!sel?.mesh
+ $('.spin').hidden=!sel?.mesh||top
+ if(sel?.mesh){$('.spin input').value=Math.round(sel.a*90);$('.spin output').textContent=Math.round(sel.a*90)+'°'}
+ for(const id of ['remove','rotate'])$('[data-id='+id+']').disabled=!sel
  msg(t('اسحب الأثاث لتغيير مكانه أو أضف قطعة جديدة','Drag to move furniture or add an item below'))
 }
 function resize(){
@@ -432,8 +747,8 @@ function pick(e){
   const box=canvas.getBoundingClientRect()
   for(const item of r.items.slice().reverse()){
    if(!item.hit)continue
-   const [cx,cy,w,h]=item.hit,dx=e.clientX-box.left-cx,dy=e.clientY-box.top-cy-dx*(item.a%2?-.15:.15)
-   if(Math.abs(dx)<=w/2&&dy<=0&&dy>=-h)return item
+   const [left,upper,size]=item.hit,dx=(e.clientX-box.left-left)/size,dy=(e.clientY-box.top-upper)/size
+   if(dx>=0&&dx<1&&dy>=0&&dy<1&&item.cache.c.getContext('2d').getImageData(dx*400,dy*400,1,1).data[3]>32)return item
   }
  }
  const [x,y]=inv(e)
@@ -442,6 +757,18 @@ function pick(e){
   return Math.max(0,o.x-x,o.y-y)<=Math.min(z,o.x+u-x,o.y+v-y)
  }).sort((a,b)=>Number(a.k==='rug')-Number(b.k==='rug')||b.x+b.y-a.x-a.y)[0]
 }
+let spinFrame=0
+root.addEventListener('input',e=>{
+ if(!e.target.matches('.spin input')||!sel?.mesh)return
+ const o=sel,angle=+e.target.value/90
+ cancelAnimationFrame(spinFrame)
+ spinFrame=requestAnimationFrame(()=>{
+  if(sel!==o||!e.target.isConnected)return
+  const [w,h]=dim(o),[u,v]=dim({...o,a:angle})
+  if(move(o,o.x+(w-u)/2,o.y+(h-v)/2,angle))update()
+  else {msg(t('حرّكها لمساحة أوسع أو استخدم عرض 360°','Move to a larger space or use View 360°'));e.target.value=Math.round(o.a*90)}
+ })
+})
 function down(e){
  if(e.target!==canvas||drag)return
  sel=pick(e)
@@ -468,6 +795,7 @@ root.addEventListener('keydown',e=>{
 root.addEventListener('click',e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id)return;drag=null
+ if(id==='orbit'&&sel?.mesh){orbit(sel);return}
  if(id==='measure'&&sel?.photo){editPhoto(sel);return}
  if(id==='own'||id==='apt'){own=id==='own';render();return}
  if(id==='top'){top=!top;e.target.textContent=top?t('مجسّم','3D view'):t('مخطط علوي','Top view');update();return}
