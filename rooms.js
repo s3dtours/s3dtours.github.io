@@ -21,7 +21,7 @@ function init(){
  ][zone]
  return own?{w:5,h:4,f:0,items:[]}:{w,h,f:(zone+unit)%4,items:items.map(([k,x,y,a=0])=>({k,x,y,a}))}
 }
-const dim=o=>o.a%2?[pieces[o.k][3],pieces[o.k][2]]:pieces[o.k].slice(2)
+const dim=o=>{const d=o.photo?[o.pw,o.pd]:pieces[o.k].slice(2);return o.a%2?d.reverse():d}
 const fmt=n=>+n.toFixed(2)
 function fits(o){
  const [w,h]=dim(o)
@@ -39,17 +39,189 @@ function move(o,x,y,a=o.a){
  if(!fits(o)){Object.assign(o,old);return false}
  return true
 }
-function add(k){
+function add(k,details={}){
  for(let a=0;a<2;a++){
-  const o={k,x:0,y:0,a},[w,h]=dim(o)
-  const xs=[0,r.w-w],ys=[0,r.h-h]
+  const o={k,x:0,y:0,a,...details},[w,h]=dim(o)
+  const xs=o.photo?[(r.w-w)/2,.18,r.w-w-.18,0,r.w-w]:[0,r.w-w],ys=o.photo?[r.h-h-.18,(r.h-h)/2,r.h-h,0]:[0,r.h-h]
   for(const b of r.items){const [u,v]=dim(b);xs.push(b.x+u+.04,b.x-w-.04,b.x+u,b.x-w);ys.push(b.y+v+.04,b.y-h-.04,b.y+v,b.y-h)}
   for(const y of ys)for(const x of xs)if(move(o,x,y)){
-   r.items.push(o);sel=o;return update()
+   r.items.push(o);sel=o;update();return true
   }
  }
  msg(t('ما فيه مساحة كافية. حرّك قطعة أو احذفها.','No space. Move or remove an item.'))
 }
+let stream=null,draft=null,captureSeq=0
+function stopCamera(){
+ if(stream)for(const track of stream.getTracks())track.stop()
+ stream=null
+ const v=$('.photoBox video')
+ if(v)v.srcObject=null
+}
+function surface(w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;return c
+}
+function scalePhoto(src,w,h){
+ const z=Math.min(1,1024/Math.max(w,h))
+ const c=surface(Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)))
+ c.getContext('2d').drawImage(src,0,0,c.width,c.height)
+ return c
+}
+// Remove only border-connected background. The unmodified image stays available.
+function isolate(c,outline){
+ const w=c.width,h=c.height,tmp=surface(w,h),ctx=tmp.getContext('2d')
+ if(outline){
+  ctx.beginPath();for(const [x,y] of outline)ctx.lineTo(x,y)
+  ctx.closePath();ctx.clip()
+ }
+ ctx.drawImage(c,0,0)
+ const pixels=ctx.getImageData(0,0,w,h),d=pixels.data
+ if(!outline){
+  const q=new Int32Array(w*h)
+  for(const seed of [0,w-1,(h-1)*w,w*h-1]){
+   const base=seed*4
+   if(!d[base+3])continue
+   let tail=0
+   const visit=p=>{
+    const i=p*4
+    if(!d[i+3])return
+    if((d[i]-d[base])**2+(d[i+1]-d[base+1])**2+(d[i+2]-d[base+2])**2>54*54)return
+    d[i+3]=0;q[tail++]=p
+   }
+   visit(seed)
+   for(let j=0;j<tail;j++){
+    const p=q[j]
+    if(p%w)visit(p-1)
+    if(p%w<w-1)visit(p+1)
+    if(p>=w)visit(p-w)
+    if(p<w*(h-1))visit(p+w)
+   }
+  }
+  ctx.putImageData(pixels,0,0)
+ }
+ let x0=w,y0=h,x1=0,y1=0,count=0
+ for(let i=0;i<w*h;i++)if(d[i*4+3]>40){
+  const x=i%w,y=Math.floor(i/w)
+  count++;x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1)
+ }
+ if(count<w*h*.008||(!outline&&count>w*h*.97))return null
+ const out=surface(x1-x0+1,y1-y0+1)
+ out.getContext('2d').drawImage(tmp,-x0,-y0)
+ return out
+}
+function mountCamera(){
+ const camera=t('صوّر أثاثك','Take a photo'),album=t('من الاستديو','From library')
+ const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'
+ $('aside').insertAdjacentHTML('afterbegin','<div class="shots"><button type="button" class="gold">'+icon+camera+'</button><button type="button">'+album+'</button><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="environment" hidden></div>')
+ $('.edit .row').insertAdjacentHTML('beforeend',btn('measure',t('المقاسات','Size')))
+ root.querySelector('.foot').insertAdjacentHTML('afterend','<dialog class="photoBox" aria-labelledby="picTitle"><div class="row"><h3 id="picTitle">'+t('أثاثي في الغرفة','My furniture')+'</h3><button class="x" aria-label="'+t('إغلاق','Close')+'">×</button></div><div id="photoBody"></div><p class="privacy">'+t('الصورة تبقى على جهازك وتختفي من التصميم عند تحديث الصفحة.','The image stays on your device and resets on reload.')+'</p></dialog>')
+ const box=$('dialog'),[live,library]=root.querySelectorAll('.shots button'),[file,native]=root.querySelectorAll('.shots input')
+ box.onclose=()=>{if(box.open||!box.isConnected)return;captureSeq++;stopCamera();draft=null;box.querySelector('#photoBody').replaceChildren()}
+ $('.x').onclick=()=>box.close()
+ library.onclick=()=>file.click()
+ live.onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia){native.click();return}
+  const seq=++captureSeq
+  box.showModal()
+  const body=$('#photoBody')
+  body.innerHTML='<p>'+t('صوّر قطعة واحدة كاملة من الأمام، ويفضّل أمام خلفية سادة.','Frame one item from the front against a plain background.')+'</p><video playsinline autoplay muted></video><div class="row tools"><button class="gold" disabled>'+t('التقاط','Capture')+'</button><button class="file">'+t('كاميرا الجهاز','Device camera')+'</button></div>'
+  const v=body.querySelector('video'),shot=body.querySelector('.gold')
+  body.querySelector('.file').onclick=()=>{box.close();native.click()}
+  v.onloadeddata=v.onplaying=()=>{shot.disabled=!v.videoWidth}
+  shot.onclick=()=>{
+   if(!v.videoWidth)return
+   const image=scalePhoto(v,v.videoWidth,v.videoHeight)
+   stopCamera();editPhoto(null,image)
+  }
+  try{
+   const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1600},height:{ideal:1200}},audio:false})
+   if(seq!==captureSeq||!box.open||document.hidden){media.getTracks().forEach(t=>t.stop());return}
+   stream=media;v.muted=true;v.srcObject=media;await v.play()
+  }catch(err){
+   if(seq!==captureSeq||!box.open||!v.isConnected)return
+   stopCamera();v.hidden=true;shot.hidden=true
+   body.querySelector('p').textContent=t('تعذّر فتح المعاينة. جرّب كاميرا الجهاز أو اختر صورة من الاستديو.','Preview unavailable. Try the device camera or choose a picture.')
+   const b=document.createElement('button');b.textContent=album;b.onclick=()=>{box.close();file.click()};body.append(b)
+  }
+ }
+ for(const input of [file,native])input.onchange=async()=>{
+  const f=input.files[0];input.value='';if(!f)return
+  const seq=++captureSeq,url=URL.createObjectURL(f),img=new Image()
+  try{
+   img.src=url;await img.decode()
+   if(seq!==captureSeq)return
+   if(!img.naturalWidth||!img.naturalHeight||f.type==='image/svg+xml')throw Error()
+   editPhoto(null,scalePhoto(img,img.naturalWidth,img.naturalHeight))
+  }catch{
+   if(seq===captureSeq)msg(t('تعذّر فتح الصورة. جرّب صورة JPG أو PNG.','Could not open the image. Try JPG or PNG.'))
+  }finally{URL.revokeObjectURL(url)}
+ }
+}
+window.addEventListener('pagehide',()=>{stopCamera();$('dialog')?.close()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCamera();$('dialog')?.close()}})
+function editPhoto(existing,image=existing.photo){
+ const box=$('dialog'),body=$('#photoBody')
+ if(!box.open)box.showModal();box.scrollTop=0
+ const field=(id,label,val)=>'<label>'+label+'<input type="number" name="'+id+'" inputmode="numeric" dir="ltr" required min="5" max="2000" step="1" value="'+val+'"></label>'
+ body.innerHTML='<p id="tip">'+t('تظهر القطعة كصورة داخل الغرفة. أدخل مقاساتها الفعلية بالسنتيمتر.','The item appears as a photo in your room. Enter its actual size in cm.')+'</p><canvas></canvas><div class="tools row"><button>'+t('عزل الخلفية','Cut out')+'</button><button>'+t('تحديد يدوي','Trace')+'</button><button>'+t('الأصل','Original')+'</button></div><form>'+
+ field('wide',t('العرض (سم)','Width (cm)'),Math.round((existing?.pw??.9)*100))+field('deep',t('العمق (سم)','Depth (cm)'),Math.round((existing?.pd??.75)*100))+
+ '<span class="note" role="status"></span><button class="gold">'+(existing?t('حفظ التعديل','Save changes'):t('حطّها في الغرفة','Place in room'))+'</button></form>'
+ const view=body.querySelector('canvas'),ctx=view.getContext('2d'),[auto,trace,reset]=body.querySelectorAll('.tools button'),note=body.querySelector('.note')
+ let outline=null,pen=null
+ function preview(c){
+  draft=c;view.width=c.width;view.height=c.height;ctx.drawImage(c,0,0)
+  outline=null;trace.setAttribute('aria-pressed','false');note.textContent=''
+ }
+ preview(image)
+ auto.onclick=()=>{
+  const cut=isolate(image)
+  preview(cut||image)
+  if(!cut)note.textContent=t('جرّب التحديد اليدوي لفصل القطعة عن الخلفية.','Try tracing the item to remove the background.')
+ }
+ reset.onclick=()=>preview(image)
+ trace.onclick=()=>{
+  preview(image);outline=[];trace.setAttribute('aria-pressed','true')
+  note.textContent=t('ارسم بإصبعك حول القطعة ثم ارفعه لقصّها.','Trace around the item and lift to cut it out.')
+ }
+ const point=e=>{
+  const b=view.getBoundingClientRect()
+  return [(e.clientX-b.left)*view.width/b.width,(e.clientY-b.top)*view.height/b.height]
+ }
+ view.onpointerdown=e=>{
+  if(!outline||pen!==null)return
+  pen=e.pointerId;view.setPointerCapture(pen);outline=[point(e)]
+  ctx.beginPath();ctx.moveTo(...outline[0]);ctx.strokeStyle='#ffbf19';ctx.lineWidth=3*view.width/view.clientWidth;ctx.lineJoin='round'
+ }
+ view.onpointermove=e=>{
+  if(e.pointerId!==pen)return
+  const pt=point(e);outline.push(pt);ctx.lineTo(...pt);ctx.stroke()
+ }
+ view.onpointercancel=()=>{pen=null;preview(image)}
+ view.onpointerup=e=>{
+  if(e.pointerId!==pen)return
+  pen=null;const cut=outline.length>2&&isolate(image,outline)
+  preview(cut||image)
+  if(!cut)note.textContent=t('حدّد مساحة أكبر حول القطعة.','Trace a larger area.')
+ }
+ body.querySelector('form').onsubmit=e=>{
+  e.preventDefault();e.stopPropagation()
+  if(outline){note.textContent=t('أكمل التحديد أو اختر الأصل.','Finish tracing or choose Original.');return}
+  const fields=e.target.elements,pw=+fields.wide.value/100,pd=+fields.deep.value/100
+  const photo=draft
+  let ok=false
+  if(existing){
+   const old={...existing}
+   Object.assign(existing,{pw,pd,photo});limit(existing)
+   if(fits(existing)){sel=existing;ok=true}else Object.assign(existing,old)
+  }else ok=add('photo',{pw,pd,photo})
+  if(!ok){
+   note.textContent=t('المساحة المتاحة ما تكفي. راجع المقاسات أو أخلِ مكانًا للقطعة.','Not enough space. Check your dimensions or clear a spot.')
+   return
+  }
+  box.close();update()
+  canvas.scrollIntoView({block:'center',behavior:'instant'})
+ }
+}
+
 const css=`
 *{box-sizing:border-box}button,select,input{font:inherit;color:inherit;background:transparent;border:1px solid var(--hair);border-radius:11px;padding:8px 12px;min-height:43px;cursor:pointer;font-size:15px;line-height:1.35}
 button:hover,select:hover{border-color:#ca8f19}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #dfa513}
@@ -76,10 +248,37 @@ b{display:block;font-size:16px;margin-bottom:7px}.palette button{flex:1 0 20%;fo
 form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}input{width:83px;display:block;text-align:center;cursor:text}label{font-size:14px}
 @media(max-width:930px){.grid{grid-template-columns:100%;gap:15px}aside{display:grid;grid-template-columns:1fr 1fr;gap:12px}.catalog{grid-template-columns:repeat(4,1fr)}.items{grid-column:1/-1;grid-row:2}.bar{justify-content:start}canvas{height:410px}.edit{grid-column:1/-1}.items{grid-row:3}.edit{padding:0;border:0}}
 @media(max-width:610px){aside{display:flex;gap:10px}.items{order:3}.edit{order:1}.palette{gap:6px}.fin{order:2}.cap{inset-inline:10px;top:8px;font-size:13px}.cap button{font-size:13px}canvas{height:clamp(280px,82vw,390px)}.hint{font-size:12px}.catalog{grid-template-columns:repeat(3,1fr)}.bar{gap:10px}.row{gap:6px}.bar button,select{font-size:14px;padding-inline:7px}.bar .row{width:100%}.bar .row>*{flex:auto}figure{border-radius:17px}.foot{gap:14px}::slotted(a){text-align:center;width:100%}input{width:75px}b{font-size:15px;margin-bottom:4px}}
+[hidden]{display:none!important}
+.shots{display:flex;gap:8px;grid-column:1/-1;order:0}
+.shots button{flex:1 1 auto;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;font-size:14px;min-height:46px}
+.shots svg{width:20px;height:20px;flex:none}
+.photoBox{margin:auto;position:fixed;border:0;inset:0;background:var(--wh,#fffaf4);color:inherit;padding:18px;width:min(94vw,450px);max-height:93vh;max-height:93dvh;overflow:auto;border-radius:23px;box-shadow:0 15px 64px #0003;overscroll-behavior:contain}
+.photoBox::backdrop{background:#130d09bd}
+.photoBox .row{justify-content:space-between}
+.photoBox h3{margin:0;font-size:20px}
+.photoBox p{font-size:14px;line-height:1.55;margin:9px 0}
+.photoBox button{font-size:14px;padding:7px 10px;flex:auto}
+.photoBox .x{flex:none;width:38px;min-height:38px;padding:0;border-radius:50%;font-size:22px}
+.photoBox video{width:100%;max-height:46vh;background:#15130f;object-fit:contain;border-radius:12px;display:block}
+.photoBox canvas{width:auto;max-width:100%;height:auto;max-height:34vh;max-height:34dvh;margin:0 auto;touch-action:none;background:repeating-conic-gradient(#ede7de 0 25%,#faf8f4 0 50%) 50% / 18px 18px;border-radius:9px;cursor:crosshair}
+.photoBox .tools{margin:9px 0}
+.photoBox form{display:grid;grid-template-columns:1fr 1fr;margin-top:9px;align-items:end}
+.photoBox label{font-size:13px;min-width:0}
+.photoBox input{width:100%;font-size:16px;cursor:text}
+.photoBox .gold,.photoBox .note{grid-column:1/-1;width:100%;font-weight:bold}
+.photoBox .note{font-size:14px;color:#b95c27}
+.photoBox .note:empty{display:none}
+.photoBox .file{width:100%;margin-top:8px}
+.photoBox .privacy{font-size:12px;margin-bottom:0}
+@media(min-width:931px){.grid figure{align-self:stretch}.grid figure>canvas{height:100%;position:absolute;inset:0}.grid .cap{z-index:1}}
+@media(max-width:930px){.grid .edit{grid-row:2}.grid .items{grid-row:4}.grid .shots{grid-row:1}}
+@media(max-width:375px){.shots button{font-size:13px;gap:4px}.photoBox{padding:12px}}
+
 `
 const btn=(id,name,on)=>'<button type="button" data-id="'+id+'"'+(on===undefined?'':' aria-pressed="'+on+'"')+'>'+name+'</button>'
 function select(id,caption,arr,val){return '<select aria-label="'+caption+'" id="'+id+'">'+arr.map((x,i)=>'<option value="'+i+'" '+(i===val?'selected':'')+'>'+x+'</option>').join('')+'</select>'}
 function render(){
+ stopCamera();draft=null;captureSeq++
  r=rooms[key()]??=init();r.wall??=0;sel=null;drag=null
  cta.textContent=t('أبغى محاكاة لعقاري','Plan my property simulation')
  const input=(k,n)=>'<label>'+n+'<input required type="number" dir="ltr" min="2" max="20" step=".01" inputmode="decimal" name="'+k+'" value="'+fmt(r[k])+'"></label>'
@@ -92,7 +291,7 @@ function render(){
  '<div class="fin"><b>'+t('لون الجدران','Wall colour')+'</b><div class="palette walls">'+walls.map((f,i)=>btn('w'+i,'<i style="background:'+f[2]+'"></i>'+t(...f),r.wall===i)).join('')+'</div></div>'+
  '<div class="items"><b>'+t('أضف قطعة','Add furniture')+'</b><div class="catalog">'+Object.keys(pieces).map(k=>btn(k,t(...pieces[k]))).join('')+'</div></div></aside></div>'+
  '<div class="foot row"><p>'+t('المقاسات والأثاث للتجربة. احفظ صورة لتصميمك قبل مغادرة الصفحة.','Illustrative sizes and furniture. Save an image of your design before leaving.')+'</p><slot></slot></div>'
- canvas=$('canvas');g=canvas.getContext('2d');resize()
+ mountCamera();canvas=$('figure canvas');g=canvas.getContext('2d');resize()
 }
 const proj=(x,y,z=0)=>top?[ox+x*sc,oy+y*sc]:[ox+(x-y)*.866*sc,oy+((x+y)*.5-z)*sc]
 function inv(e){
@@ -148,6 +347,7 @@ function paint(exporting=false){
   }
  }
  const order=r.items.slice().sort((a,b)=>(a.k==='rug'?-1:b.k==='rug'?1:(a.x+a.y+(dim(a)[0]+dim(a)[1])*.5)-(b.x+b.y+(dim(b)[0]+dim(b)[1])*.5)))
+ order.sort((a,b)=>Number(!!a.photo)-Number(!!b.photo))
  for(const o of order){
   const [u,v]=dim(o),x=o.x,y=o.y,a=o.a
   const B=(i,j,z,l,d,c,col)=>{
@@ -158,7 +358,27 @@ function paint(exporting=false){
   if(o.k!=='rug'){
    g.shadowColor='#37241462';g.shadowBlur=sc*.13;g.shadowOffsetY=3;poly(quad(x,y,0,u,v),'#4329164d');g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0
   }
-  switch(o.k){
+  if(o.photo){
+    if(!top&&sel===o&&!exporting)poly(quad(x,y,.02,u,v),null,"#ffb300",2)
+    const [px,py]=proj(x+u/2,y+v/2),im=o.photo
+    const len=top?u*sc:Math.max(1,Math.min(o.pw*sc,(py+sc*.25-45)*im.width/im.height))
+    const ht=top?v*sc:len*im.height/im.width
+    g.save()
+    if(top){
+      poly(quad(x,y,0,u,v),'#f8f0df','#846845')
+      if(sel===o&&!exporting)poly(quad(x,y,0,u,v),null,'#ffb300',2);g.translate(px,py);g.rotate(a*Math.PI/2)
+      const f=Math.min(sc*o.pw/im.width,sc*o.pd/im.height)
+      g.drawImage(im,-im.width*f/2,-im.height*f/2,im.width*f,im.height*f)
+    }else{
+      const base=py+sc*Math.min(.22,Math.min(u,v)*.3)
+      g.translate(px,base)
+      g.transform(a>1?-1:1,(a%2?-.15:.15)*(a>1?-1:1),0,1,0,0)
+      g.shadowColor='#31201444';g.shadowOffsetY=3;g.shadowBlur=5
+      g.drawImage(im,-len/2,-ht,len,ht)
+      o.hit=[px,base,len,ht]
+    }
+    g.restore()
+   }else switch(o.k){
    case 'rug':
     B(0,0,0,2,1.45,.01,'#efe0ba');B(.06,.06,.01,1.88,1.33,.01,'#bd6b45');B(.09,.09,.02,1.82,1.27,.01,'#f4e7cc')
     for(let i=0;i<8;i++)B(.15+.225*i,.14,.031,.035,1.16,.001,'#d5b996');break
@@ -191,14 +411,14 @@ function paint(exporting=false){
     if(o.k==='side'){B(.16,.12,z,.12,.12,.24,wood);B(.08,.07,z+.24,.29,.28,.22,'#fff1bd')}
    }
   }
-  if(sel===o&&!exporting)poly(quad(x,y,.02,u,v),null,'#ffb300',3)
+  if(!o.photo&&sel===o&&!exporting)poly(quad(x,y,.02,u,v),null,'#ffb300',3)
  }
 }
 function msg(s){$('.hint').textContent=s}
 function update(){
  paint()
- $('.edit b').innerHTML=sel?t(...pieces[sel.k])+' · <bdi>'+dim(sel).join(' × ')+' m</bdi>':t('اختر قطعة من الغرفة','Select an item in the room')
- for(const id of ['remove','rotate'])$('[data-id='+id+']').disabled=!sel
+ $('.edit b').innerHTML=sel?(sel.photo?t('أثاثي','My furniture'):t(...pieces[sel.k]))+' · <bdi>'+dim(sel).join(' × ')+' m</bdi>':t('اختر قطعة من الغرفة','Select an item in the room')
+ $('[data-id=measure]').hidden=!sel?.photo;for(const id of ['remove','rotate'])$('[data-id='+id+']').disabled=!sel
  msg(t('اسحب الأثاث لتغيير مكانه أو أضف قطعة جديدة','Drag to move furniture or add an item below'))
 }
 function resize(){
@@ -208,6 +428,14 @@ function resize(){
  canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);g.setTransform(ratio,0,0,ratio,0,0);update()
 }
 function pick(e){
+ if(!top){
+  const box=canvas.getBoundingClientRect()
+  for(const item of r.items.slice().reverse()){
+   if(!item.hit)continue
+   const [cx,cy,w,h]=item.hit,dx=e.clientX-box.left-cx,dy=e.clientY-box.top-cy-dx*(item.a%2?-.15:.15)
+   if(Math.abs(dx)<=w/2&&dy<=0&&dy>=-h)return item
+  }
+ }
  const [x,y]=inv(e)
  return r.items.filter(o=>{
   const [u,v]=dim(o),z=top?0:({plant:.78,bed:.6,closet:2.1,sofa:.7,rug:.02,tv:1.08,fridge:1.84}[o.k]||.72)
@@ -240,6 +468,7 @@ root.addEventListener('keydown',e=>{
 root.addEventListener('click',e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id)return;drag=null
+ if(id==='measure'&&sel?.photo){editPhoto(sel);return}
  if(id==='own'||id==='apt'){own=id==='own';render();return}
  if(id==='top'){top=!top;e.target.textContent=top?t('مجسّم','3D view'):t('مخطط علوي','Top view');update();return}
  if(id==='remove'&&sel){r.items.splice(r.items.indexOf(sel),1);sel=null;update();return}
@@ -268,6 +497,7 @@ root.addEventListener('change',e=>{
  render()
 })
 root.addEventListener('submit',e=>{
+ if(e.target.closest('dialog'))return
  e.preventDefault()
  const {w,h}=e.target.elements,old={...r}
  r.w=w.valueAsNumber;r.h=h.valueAsNumber
