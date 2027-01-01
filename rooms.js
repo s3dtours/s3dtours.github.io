@@ -1,8 +1,6 @@
 (()=>{
 'use strict'
 const host=document.querySelector('#roomApp'),root=host.attachShadow({mode:'open'}),$=s=>root.querySelector(s)
-const cta=document.createElement('a')
-cta.href='#contact';cta.dataset.idea='tour';cta.dataset.roomRequest='';host.append(cta)
 const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
 const pieces={
  bed:['سرير','Bed',1.8,2.1],sofa:['كنبة','Sofa',2.2,.88],tv:['تلفزيون','TV',1.6,.4],closet:['دولاب','Wardrobe',1.5,.6],table:['طاولة','Table',1.3,.74],chair:['كرسي','Chair',.5,.5],desk:['مكتب','Desk',1.35,.65],side:['كومود','Nightstand',.48,.45],plant:['نبتة','Plant',.45,.45],kitchen:['خزائن','Cabinets',1.8,.6],fridge:['ثلاجة','Fridge',.76,.72],rug:['سجادة','Rug',2,1.45]
@@ -713,7 +711,6 @@ function select(id,caption,arr,val){return '<select aria-label="'+caption+'" id=
 function render(){
  releaseClip?.();sendVenue=null;stopCamera();draft=null;captureSeq++
  r=rooms[key()]??=init();r.wall??=0;sel=null;drag=null
- cta.textContent=t('أبغى محاكاة لعقاري','Plan my property simulation')
  const input=(k,n)=>'<label>'+n+'<input required type="number" dir="ltr" min="2" max="20" step=".01" inputmode="decimal" name="'+k+'" value="'+fmt(r[k])+'"></label>'
  root.innerHTML='<style>'+css+'</style><h2>'+t('جرّب أثاثك في الشقة','Try your furniture')+'</h2>'+
  '<div class="bar"><div class="row">'+btn('apt',t('شقق تجريبية','Demo apartments'),!own)+btn('own',t('مساحتي','My space'),own)+'</div>'+
@@ -944,7 +941,7 @@ root.addEventListener('submit',e=>{
 function start(){
  if(ready)return
  ready=true;render()
- new ResizeObserver(()=>{if(canvas.clientWidth!==W||canvas.clientHeight!==H)resize()}).observe(host)
+ new ResizeObserver(()=>{if(canvas.clientWidth!==W||canvas.clientHeight!==H)requestAnimationFrame(resize)}).observe(host)
  window.addEventListener('studio-locale',render)
 }
 document.addEventListener('click',e=>{
