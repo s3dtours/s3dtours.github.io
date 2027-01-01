@@ -634,6 +634,11 @@ function editPhoto(existing,image=existing.photo,angles={}){
 }
 
 const css=`
+.captureTop.shots{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:560px;margin-block:12px}
+.captureTop.shots button:first-child{grid-column:1/-1;background:#ffbf19;color:#211805;border-color:#ffbf19;font-size:16px}
+.captureTop.shots button:nth-child(2){background:transparent;color:inherit;border:1px solid var(--hair)}
+@media(max-width:930px){:host .bar{margin:10px 0;gap:8px}:host h2{font-size:26px;margin:0}:host .bar button,:host .bar select{font-size:16px;min-height:44px;padding:6px}}
+
 .four{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:10px}.four label{min-width:0}.four input{width:100%;padding:0;accent-color:#d79900}.photoBox .four canvas{display:block;width:100%;height:14vh;object-fit:contain;background:#1a1916}
 *{box-sizing:border-box}button,select,input{font:inherit;color:inherit;background:transparent;border:1px solid var(--hair);border-radius:11px;padding:8px 12px;min-height:43px;cursor:pointer;font-size:15px;line-height:1.35}
 button:hover,select:hover{border-color:#ca8f19}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #dfa513}
@@ -710,7 +715,7 @@ function render(){
  r=rooms[key()]??=init();r.wall??=0;sel=null;drag=null
  cta.textContent=t('أبغى محاكاة لعقاري','Plan my property simulation')
  const input=(k,n)=>'<label>'+n+'<input required type="number" dir="ltr" min="2" max="20" step=".01" inputmode="decimal" name="'+k+'" value="'+fmt(r[k])+'"></label>'
- root.innerHTML='<style>'+css+'</style><small>'+t('محاكاة عقارية · مثال تفاعلي','Property simulation · Interactive example')+'</small><h2>'+t('كيف بتبدو شقتك بأثاثك؟','How will your furniture fit?')+'</h2><p>'+t('نحوّل مخططات العمارة ومقاساتها إلى جولة في المبنى كامل، شقة شقة. يقدر عميلك يدخل كل غرفة، يجرّب توزيع الأثاث ويغيّر الأرضيات قبل ما يقرّر. ونقدر ننفّذ نفس التجربة لأي مساحة، من مكتب إلى محل.','We turn your plans and dimensions into a tour of the entire building, unit by unit. Visitors can try furniture layouts and flooring in each room before deciding. We can do the same for offices, shops and other spaces.')+'</p>'+
+ root.innerHTML='<style>'+css+'</style><h2>'+t('جرّب أثاثك في الشقة','Try your furniture')+'</h2>'+
  '<div class="bar"><div class="row">'+btn('apt',t('شقق تجريبية','Demo apartments'),!own)+btn('own',t('مساحتي','My space'),own)+'</div>'+
  (own?'<form>'+input('w',t('العرض (م)','Width (m)'))+input('h',t('الطول (م)','Depth (m)'))+'<button class="gold">'+t('طبّق','Apply')+'</button></form>':'<div class="row">'+select('level',t('الدور','Floor'),[t('الدور الأول','Floor 1'),t('الدور الثاني','Floor 2')],level-1)+select('unit',t('الشقة','Apartment'),['A','B'].map(l=>t('شقة ','Unit ')+l+level),unit)+select('zone',t('الغرفة','Room'),zones.map(z=>t(...z)),zone)+'</div>')+'</div>'+
  '<div class="grid"><figure><div class="cap row"><strong dir="ltr">'+fmt(r.w)+' × '+fmt(r.h)+' m · '+fmt(r.w*r.h)+' m²</strong>'+btn('top',top?t('مجسّم','3D view'):t('مخطط علوي','Top view'))+'</div><canvas tabindex="0" aria-label="'+t('توزيع الأثاث، اختر قطعة بالضغط أو بمفتاح المسافة وحرّكها بالأسهم','Room layout. Select with tap or space, move with arrow keys.')+'"></canvas><div class="hint" role="status"></div></figure>'+
@@ -718,8 +723,13 @@ function render(){
  '<div class="fin"><b>'+t('الأرضية','Flooring')+'</b><div class="palette">'+finishes.map((f,i)=>btn('f'+i,'<i style="background:'+f[2]+'"></i>'+t(...f),r.f===i)).join('')+'</div></div>'+
  '<div class="fin"><b>'+t('لون الجدران','Wall colour')+'</b><div class="palette walls">'+walls.map((f,i)=>btn('w'+i,'<i style="background:'+f[2]+'"></i>'+t(...f),r.wall===i)).join('')+'</div></div>'+
  '<div class="items"><b>'+t('أضف قطعة','Add furniture')+'</b><div class="catalog">'+Object.keys(pieces).map(k=>btn(k,t(...pieces[k]))).join('')+'</div></div></aside></div>'+
- '<div class="foot row"><p>'+t('المقاسات والأثاث للتجربة. احفظ صورة لتصميمك قبل مغادرة الصفحة.','Illustrative sizes and furniture. Save an image of your design before leaving.')+'</p><slot></slot></div>'
- mountCamera();canvas=$('figure canvas');g=canvas.getContext('2d');resize()
+ '<div class="foot row"><p>'+t('المقاسات والأثاث للتجربة. احفظ صورة لتصميمك قبل مغادرة الصفحة.','Illustrative sizes and furniture. Save an image of your design before leaving.')+'</p></div>'
+ mountCamera()
+ const shots=$('.shots')
+ $('.bar').before(shots)
+ shots.classList.add('captureTop')
+ shots.prepend(shots.lastElementChild)
+ canvas=$('figure canvas');g=canvas.getContext('2d');resize()
 }
 const proj=(x,y,z=0)=>top?[ox+x*sc,oy+y*sc]:[ox+(x-y)*.866*sc,oy+((x+y)*.5-z)*sc]
 function inv(e){

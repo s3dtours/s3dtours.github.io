@@ -114,6 +114,9 @@ const types={
  custom:['فكرة ثانية','Another idea','صف لنا وش تبي تسهّل على عملائك أو فريقك، ونقترح لك أول خطوة.','Describe what you want to simplify for customers or staff. We’ll help you choose a starting point.','web admin book tasks reports tour']
 };
 const examples={
+ apartment:['تصميم وتأثيث الشقق','Apartment planner',...types.tour.slice(2)],
+ venue:['محاكاة المسرح والمجلس','Theatre and Majlis tour',...types.tour.slice(2)],
+ market:['جولة افتراضية للموقع','Virtual site tour',...types.tour.slice(2)],
  home:['حجز معاينة عقار','Property viewings','يختار العميل وحدة من المخطط ويحجز موعدًا لمعاينتها.','Clients select a unit on a floor plan and schedule a viewing.','plan calendar notices change admin tour'],
  hotel:['حجز أنشطة النزلاء','Hotel activities','يختار النزيل نشاطًا ووقتًا، ويظهر الحجز في جدول الفريق.','Guests pick an activity and time. The booking appears on the team calendar.','menuAct calendar change alerts languages admin'],
  office:['حجز قاعات الاجتماعات','Meeting room booking','يشوف الموظف القاعات المتاحة حسب السعة ويحجز وقت الاجتماع.','Staff check available rooms by capacity and reserve a meeting time.','rooms calendar notices change roles connect'],
@@ -133,11 +136,11 @@ const choices={
 };
 const projects=new Map();
 let step=0,kind='custom',example='',state;
-function choose(key,id=''){
+function choose(key,id='',defaults=[]){
  if(!Object.hasOwn(types,key))return;
  kind=key; example=Object.hasOwn(examples,id)?id:'';
  const k=example||kind;
- if(!projects.has(k))projects.set(k,{needs:new Set(),note:''});
+ if(!projects.has(k))projects.set(k,{needs:new Set(defaults.filter(v=>Object.hasOwn(choices,v))),note:''});
  state=projects.get(k);step=1;
 }
 const info=()=>examples[example]||types[kind];
@@ -240,10 +243,10 @@ host.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{
  if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
- const link=e.target.closest('a[data-idea]');
- if(!link||!Object.hasOwn(types,link.dataset.idea))return;
- choose(link.dataset.idea,link.dataset.exampleId);
- if(link.hasAttribute('data-room-request'))for(const option of ['inside','units','furnish','finishes','sizes'])state.needs.add(option);
+ const link=e.target.closest('a[href="#contact"]')
+ if(!link)return
+ if(!Object.hasOwn(types,link.dataset.idea)){step=0;kind='custom';example='';state=undefined}
+ else choose(link.dataset.idea,link.dataset.exampleId,(link.dataset.defaults||'').split(' '))
  paint();
 });
 window.addEventListener('studio-locale',()=>paint());
