@@ -1,0 +1,70 @@
+main>[hidden],#work .tour-panel[hidden],header .studio-nav .nav-project,.detailPage #pick .sx-list,.detailPage #pick .sx-demo>.sx-idea,.venuePage #work>.work{display:none!important}
+.innerPage main{padding-top:clamp(80px,8vw,108px);min-height:calc(100svh - 90px)}
+.innerPage header .studio-nav a[aria-current]{color:var(--gold)}
+.innerPage main>:is(section,#projects){padding-block:clamp(28px,4vw,62px) 60px!important;scroll-margin-top:150px}
+.innerPage main>#rooms{padding-top:0!important}
+.innerPage main>#rooms>.wrap{border:none}
+.innerPage main>#work.venuePage{padding-top:0}
+.innerPage h1:focus,.innerPage h2:focus{outline:none}
+.trail,.browse,.browse a,.detailPage .sx-index>div:last-child a:not(.btn){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trail{font-size:.93rem;padding-block:15px;border-bottom:1px solid var(--hair);color:var(--mut)}
+.trail a,.browse a,.sx-index a:not(.btn){text-decoration:none;color:inherit}
+.trail a:hover,.browse a:hover,.sx-index a:hover{text-decoration:underline;text-underline-offset:5px}
+.trail span{font-weight:650;color:var(--ink)}
+.trail i{font-style:normal;opacity:.5}
+.browse{margin:22px 0 8px;gap:12px 25px;font-weight:650}
+.dirArrow{flex:none}
+[dir=ltr] .dirArrow{transform:scaleX(-1)}
+.browse .dirArrow,.sx-index .dirArrow{color:#c98c00}
+#projects .galleryPage{display:block;padding-block:0}
+#projects .galleryPage:after{display:none}
+#projects .galleryPage h1,.detailPage #pick h2{font-size:clamp(2.1rem,4vw,3.9rem);line-height:1.25;margin:0}
+.galleryPage>p{font-size:1.12rem;color:var(--mut);margin-top:10px}
+.projectCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,30px);margin-block:32px}
+.triple .projectCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+#projects .projectCards a{display:grid;grid-template-columns:1fr auto;align-items:start;gap:16px 6px;color:inherit;text-decoration:none;min-width:0}
+.projectCards strong,.projectCards span{display:block}
+.projectCards strong{font-size:clamp(1.2rem,1.62vw,1.65rem);line-height:1.45}
+.projectCards span{margin-top:6px;font-size:1rem;line-height:1.6;color:var(--mut)}
+.projectCards .cover{grid-column:1/-1;overflow:hidden;width:100%;aspect-ratio:1.4;background:#efe8d8;border-radius:18px}
+.projectCards .c2{background:#eee3cb}
+.projectCards .c3{background:#d9c1a4}
+.cover>*{width:100%;height:100%;display:block;object-fit:cover}
+.cover.c3 img{object-fit:contain}
+.projectCards .dirArrow{margin-top:6px}
+#projects .projectCards a:is(:focus-visible,:hover) strong{ text-decoration:underline 3px var(--gold);text-underline-offset:7px}
+@media(prefers-reduced-motion:no-preference){.cover>*{transition:transform .4s}.projectCards a:hover .cover>*{transform:scale(1.045)}}
+.detailPage #pick .sx-index>div:last-child{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.detailPage #pick .sx-index a:not(.btn){font-weight:650}
+.innerPage #work #venues,.innerPage #work .tour-panel{margin-top:30px}
+.venuePage #work #gallery-tools{margin-block:0}
+@media(max-width:980px){.projectCards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:740px){
+.innerPage main{padding-top:66px}
+.innerPage main>:is(section,#projects){padding-block:24px 42px!important}
+.trail{font-size:.83rem;gap:7px;padding-block:13px}
+.browse{margin-top:13px;font-size:.95rem}
+.browse a{min-height:40px}
+.triple .projectCards,.projectCards{grid-template-columns:1fr;gap:0;margin:20px 0}
+#projects .projectCards a{grid-template-columns:minmax(78px,27%) 1fr 20px;align-items:center;gap:13px;padding-block:16px;border-top:1px solid var(--hair)}
+.projectCards .cover{grid-column:auto;aspect-ratio:1;border-radius:13px}
+.projectCards strong{font-size:1.09rem}
+.projectCards span{font-size:.92rem;line-height:1.45}
+.projectCards .dirArrow{margin:0;width:19px}
+.galleryPage>p{font-size:1rem}
+.detailPage .sx-intro{margin-bottom:15px}
+.detailPage #pick .sx-index>div:last-child{font-size:.93rem}
+.detailPage #pick .sx-shell{gap:24px}
+.detailPage .sx-index .btn{min-height:44px;padding:8px 17px}
+}
+.venuePage #gallery-tools{display:none!important}
+.venuePage #work .tour-panel{margin-top:0}
+.nextStep:empty{display:none}
+.nextStep,#gain .wrap>div:last-child{margin-top:34px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.nextStep a:not(.btn){color:inherit;display:flex;align-items:center;gap:8px;text-decoration:none}
+#projects .c1 svg{transform:scale(1.18);transform-origin:50% 57%}
+@media(min-width:741px){
+ #projects .projectCards a{grid-template-rows:auto 1fr}
+ #projects .cover{align-self:start}
+}
+@media(max-width:740px){.innerPage main>#rooms>.wrap{padding-top:24px}}
