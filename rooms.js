@@ -371,15 +371,107 @@ function orbit(o){
  draw()
 }
 
+let sendVenue=null,releaseClip=null
+function movie(){
+ const box=$('dialog'),body=$('#photoBody')
+ if(!box.open)box.showModal()
+ box.scrollTop=0
+ body.innerHTML='<p>'+t('ابدأ من الأمام ولفّ دورة كاملة بسرعة ثابتة خلال ١٥–٣٠ ثانية. خلّ القطعة كاملة في وسط الكادر وعلى خلفية بسيطة.','Start at the front and circle once at a steady pace in 15–30 seconds. Keep the whole item centered against a simple background.')+'</p><div class="row"><button class="gold">'+t('صوّر فيديو','Record video')+'</button><button>'+t('اختر فيديو','Choose video')+'</button></div><input type="file" accept="video/*" capture="environment" hidden><input type="file" accept="video/*" hidden><p role="status"></p><div class="frames"></div>'
+ const status=body.querySelector('[role=status]'),grid=body.querySelector('.frames')
+ body.querySelectorAll('input').forEach((file,i)=>{
+  body.querySelectorAll('button')[i].onclick=()=>file.click()
+  file.onchange=async()=>{
+   const f=file.files[0];file.value='';if(!f)return
+   releaseClip?.();grid.replaceChildren()
+   const url=URL.createObjectURL(f);let v=document.createElement('video')
+   v.muted=true;v.playsInline=true;v.preload='auto';v.style.cssText='position:fixed;top:5vh;left:5vw;width:96px;height:64px;opacity:.02;pointer-events:none';body.append(v)
+   let dead=false,abort
+   releaseClip=()=>{dead=true;abort?.();v.pause();v.remove();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);releaseClip=null}
+   const wait=(name,action)=>new Promise((resolve,reject)=>{
+    const done=e=>{clearTimeout(timer);v.onerror=v['on'+name]=abort=null;e?.type===name?resolve():reject(Error())}
+    const timer=setTimeout(done,18000)
+    abort=v.onerror=v['on'+name]=done;action()
+   })
+   const fail=()=>{if(!dead){releaseClip();grid.replaceChildren();status.textContent=t('تعذّر قراءة الفيديو. اختر مقطعًا من ٣ إلى ٩٠ ثانية بصيغة يدعمها جهازك، أو استخدم صورة.','Choose a supported 3–90 second clip or use a photo.')}}
+   status.textContent=t('نستخرج الزوايا على جهازك…','Extracting views on your device…')
+   try{
+    await wait('loadeddata',()=>{v.src=url;v.load()})
+    if(!(v.duration>=3&&v.duration<=90&&v.videoWidth))throw Error()
+    const labels=[t('أمام','Front'),t('يمين','Right'),t('خلف','Back'),t('يسار','Left')]
+    const pics=[],ranges=[],titles=[],scratch=surface(1,1)
+    grid.innerHTML='<p>'+t('راجع اللقطات الأربع. حرّك الشريط تحت كل لقطة لضبط الزاوية.','Check the four frames. Adjust the time under each view.')+'</p><div class="four"></div><div class="row"><button disabled>'+t('بدّل اليمين واليسار','Swap sides')+'</button><button disabled class="gold">'+t('استخدم اللقطات','Use frames')+'</button></div>'
+     grid.hidden=true;const controls=grid.querySelectorAll('button')
+    let swap=false
+    const lock=b=>[...controls,...ranges].forEach(n=>n.disabled=b)
+    async function read(i){
+     const time=+ranges[i].value
+     if(time!==v.currentTime)await wait('seeked',()=>v.currentTime=time)
+     if(dead)throw Error()
+     const c=scratch,k=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight))
+     c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k)
+     const ctx=c.getContext('2d',{willReadFrequently:true})
+     for(let j=0;j<10&&!dead;j++){
+      if(j===3){
+       v.pause();v.removeAttribute('src');v.load();v.remove()
+       v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.style.cssText='position:fixed;top:5vh;left:5vw;width:96px;height:64px;opacity:.02;pointer-events:none';body.append(v)
+       await wait('loadeddata',()=>{v.src=url;v.load()})
+       await wait('seeked',()=>v.currentTime=Math.max(.001,time-.015))
+      }
+      if(j===1&&window.createImageBitmap){try{const bitmap=await createImageBitmap(v);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close()}catch{}}else ctx.drawImage(v,0,0,c.width,c.height)
+      if(ctx.getImageData(c.width>>1,c.height>>1,1,1).data[3]){
+       const out=pics[i];out.width=c.width;out.height=c.height
+       out.getContext('2d').putImageData(ctx.getImageData(0,0,c.width,c.height),0,0)
+       return
+      }
+      await new Promise(r=>setTimeout(r,60))
+     }
+     throw Error()
+    }
+    for(let i=0;i<4;i++){
+     const l=document.createElement('label')
+     l.innerHTML='<b></b><canvas></canvas><input dir="ltr" type="range" min="0" step=".01" disabled>'
+     grid.querySelector('.four').append(l)
+     const slider=l.querySelector('input')
+     slider.max=v.duration-.04;slider.value=i?v.duration*i/4:.05
+     titles.push(l.querySelector('b'));titles[i].textContent=labels[i]
+     ranges.push(slider);pics.push(l.querySelector('canvas'))
+     slider.onchange=async()=>{lock(true);try{await read(i);lock(false)}catch{fail()}}
+     await read(i)
+    }
+    lock(false);grid.hidden=false;status.textContent=''
+    controls[0].onclick=()=>{swap=!swap;titles[1].textContent=labels[swap?3:1];titles[3].textContent=labels[swap?1:3]}
+    controls[1].onclick=()=>{
+     const trim=c=>isolate(c)||c
+     releaseClip()
+     editPhoto(null,pics[0],{right:trim(pics[swap?3:1]),back:trim(pics[2]),left:trim(pics[swap?1:3])})
+    }
+   }catch{fail()}
+  }
+ })
+}
+window.addEventListener('s3d-furniture',e=>{
+ sendVenue=e.detail
+ $('#picTitle').textContent=sendVenue.label
+ movie()
+ const b=document.createElement('button')
+ b.textContent=t('أو اختر صورة','Or use a photo')
+ b.onclick=()=>{releaseClip?.();$('.shots input').click()}
+ $('#photoBody').append(b)
+})
+
 function mountCamera(){
  const camera=t('صوّر أثاثك','Take a photo'),album=t('من الاستديو','From library')
  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'
  $('aside').insertAdjacentHTML('afterbegin','<div class="shots"><button type="button" class="gold">'+icon+camera+'</button><button type="button">'+album+'</button><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="environment" hidden></div>')
  $('.edit .row').insertAdjacentHTML('beforeend',btn('measure',t('عدّل المجسّم','Edit model'))+btn('orbit',t('عرض 360°','View 360°')))
  $('.edit').insertAdjacentHTML('beforeend','<div class="spin" hidden><label>'+t('دوران المجسّم','Model rotation')+' <output></output></label><input dir="ltr" type="range" aria-label="'+t('دوران المجسّم','Model rotation')+'" min="0" max="360" step="1"></div>')
- root.querySelector('.foot').insertAdjacentHTML('afterend','<dialog class="photoBox" aria-labelledby="picTitle"><div class="row"><h3 id="picTitle">'+t('أثاثي في الغرفة','My furniture')+'</h3><button class="x" aria-label="'+t('إغلاق','Close')+'">×</button></div><div id="photoBody"></div><p class="privacy">'+t('الصورة تبقى على جهازك وتختفي من التصميم عند تحديث الصفحة.','The image stays on your device and resets on reload.')+'</p></dialog>')
+ root.querySelector('.foot').insertAdjacentHTML('afterend','<dialog class="photoBox" aria-labelledby="picTitle"><div class="row"><h3 id="picTitle">'+t('أثاثي في الغرفة','My furniture')+'</h3><button class="x" aria-label="'+t('إغلاق','Close')+'">×</button></div><div id="photoBody"></div><p class="privacy">'+t('الوسائط تبقى على جهازك وتختفي من التصميم عند تحديث الصفحة.','Media stays on your device and resets on reload.')+'</p></dialog>')
  const box=$('dialog'),[live,library]=root.querySelectorAll('.shots button'),[file,native]=root.querySelectorAll('.shots input')
- box.onclose=()=>{if(box.open||!box.isConnected)return;captureSeq++;stopCamera();draft=null;box.querySelector('#photoBody').replaceChildren()}
+ const clip=document.createElement('button')
+ clip.textContent=t('فيديو ٣٦٠° حول الأثاث','360° furniture video')
+ clip.style.flexBasis="100%";clip.style.gridColumn='1/-1';clip.onclick=movie;$('.shots').append(clip)
+ const title=$('#picTitle').textContent
+ box.onclose=()=>{if(box.open||!box.isConnected)return;releaseClip?.();sendVenue=null;$('#picTitle').textContent=title;captureSeq++;stopCamera();draft=null;box.querySelector('#photoBody').replaceChildren()}
  $('.x').onclick=()=>box.close()
  library.onclick=()=>file.click()
  live.onclick=async()=>{
@@ -422,7 +514,7 @@ function mountCamera(){
 }
 window.addEventListener('pagehide',()=>{stopCamera();$('dialog')?.close()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCamera();$('dialog')?.close()}})
-function editPhoto(existing,image=existing.photo){
+function editPhoto(existing,image=existing.photo,angles={}){
  const box=$('dialog'),body=$('#photoBody')
  if(!box.open)box.showModal();box.scrollTop=0
  const field=(id,label,val)=>'<label>'+label+'<input type="number" name="'+id+'" inputmode="numeric" dir="ltr" required min="5" max="2000" step="1" value="'+val+'"></label>'
@@ -430,11 +522,12 @@ function editPhoto(existing,image=existing.photo){
  field('wide',t('العرض (سم)','Width (cm)'),Math.round((existing?.pw??.9)*100))+field('deep',t('العمق (سم)','Depth (cm)'),Math.round((existing?.pd??.75)*100))+
  field('high',t('الارتفاع (سم)','Height (cm)'),Math.round((existing?.ph??.9)*100))+'<span class="note" role="status"></span><button class="gold">'+(existing?t('حفظ التعديل','Save changes'):t('أضف المجسّم للغرفة','Add 3D model'))+'</button></form>'
  const view=body.querySelector('canvas'),ctx=view.getContext('2d'),[auto,trace,reset]=body.querySelectorAll('.tools button'),note=body.querySelector('.note')
- const views={...existing?.views}
+ const views={...angles,...existing?.views}
  const helper=document.createElement('div')
  helper.className='assist'
  helper.innerHTML='<select aria-label="'+t('شكل القطعة','Shape')+'">'+[['تلقائي','Auto shape'],['كرسي أو كنبة','Chair or sofa'],['خزانة أو صندوق','Cabinet or box'],['طاولة','Table'],['سرير','Bed'],['دائري','Round']].map((x,i)=>'<option value="'+['auto','seat','box','table','bed','round'][i]+'">'+t(...x)+'</option>').join('')+'</select><details'+(Object.keys(views).length?' open':'')+'><summary>'+t('دقّة أعلى · أضف زوايا أخرى','Improve accuracy · Add views')+'</summary><p>'+t('صوّر كل جهة بشكل مستقيم أمام خلفية سادة، بنفس ارتفاع الكاميرا. اضغط الصورة لحذفها.','Shoot each face straight on against a plain background, keeping the camera level. Tap a thumbnail to remove it.')+'</p><div class="row"></div></details>'
  const form=body.querySelector('form')
+ if(sendVenue)form.querySelector('button').textContent=sendVenue.label
  form.before(helper)
  const type=helper.querySelector('select')
  type.value=existing?.kind||'auto'
@@ -520,6 +613,11 @@ function editPhoto(existing,image=existing.photo){
   const mesh=reconstruct(photo,views,kind)
   if(!mesh){note.textContent=t('تعذّر مطابقة الحدود. راجع القص أو احذف الزوايا غير المتطابقة.','Check the outline or remove mismatched views.');return}
   const model={pw,pd,ph,kind,views,mesh,photo,cache:null}
+  if(sendVenue){
+   if(sendVenue.add(model))box.close()
+   else note.textContent=t('راجع مساحة المكان وارتفاع القطعة (الحد ٢٦٠ سم).','Check floor space and height (max 260 cm).')
+   return
+  }
   let ok=false
   if(existing){
    const old={...existing}
@@ -536,6 +634,7 @@ function editPhoto(existing,image=existing.photo){
 }
 
 const css=`
+.four{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:10px}.four label{min-width:0}.four input{width:100%;padding:0;accent-color:#d79900}.photoBox .four canvas{display:block;width:100%;height:14vh;object-fit:contain;background:#1a1916}
 *{box-sizing:border-box}button,select,input{font:inherit;color:inherit;background:transparent;border:1px solid var(--hair);border-radius:11px;padding:8px 12px;min-height:43px;cursor:pointer;font-size:15px;line-height:1.35}
 button:hover,select:hover{border-color:#ca8f19}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #dfa513}
 button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],.gold{color:#211805;background:#ffbf19;border-color:#ffbf19;font-weight:650}
@@ -562,7 +661,7 @@ form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}input{width:83px;displa
 @media(max-width:930px){.grid{grid-template-columns:100%;gap:15px}aside{display:grid;grid-template-columns:1fr 1fr;gap:12px}.catalog{grid-template-columns:repeat(4,1fr)}.items{grid-column:1/-1;grid-row:2}.bar{justify-content:start}canvas{height:410px}.edit{grid-column:1/-1}.items{grid-row:3}.edit{padding:0;border:0}}
 @media(max-width:610px){aside{display:flex;gap:10px}.items{order:3}.edit{order:1}.palette{gap:6px}.fin{order:2}.cap{inset-inline:10px;top:8px;font-size:13px}.cap button{font-size:13px}canvas{height:clamp(280px,82vw,390px)}.hint{font-size:12px}.catalog{grid-template-columns:repeat(3,1fr)}.bar{gap:10px}.row{gap:6px}.bar button,select{font-size:14px;padding-inline:7px}.bar .row{width:100%}.bar .row>*{flex:auto}figure{border-radius:17px}.foot{gap:14px}::slotted(a){text-align:center;width:100%}input{width:75px}b{font-size:15px;margin-bottom:4px}}
 [hidden]{display:none!important}
-.shots{display:flex;gap:8px;grid-column:1/-1;order:0}
+.shots{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1;order:0}
 .shots button{flex:1 1 auto;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;font-size:14px;min-height:46px}
 .shots svg{width:20px;height:20px;flex:none}
 .photoBox{margin:auto;position:fixed;border:0;inset:0;background:var(--wh,#fffaf4);color:inherit;padding:18px;width:min(94vw,450px);max-height:93vh;max-height:93dvh;overflow:auto;border-radius:23px;box-shadow:0 15px 64px #0003;overscroll-behavior:contain}
@@ -607,7 +706,7 @@ form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}input{width:83px;displa
 const btn=(id,name,on)=>'<button type="button" data-id="'+id+'"'+(on===undefined?'':' aria-pressed="'+on+'"')+'>'+name+'</button>'
 function select(id,caption,arr,val){return '<select aria-label="'+caption+'" id="'+id+'">'+arr.map((x,i)=>'<option value="'+i+'" '+(i===val?'selected':'')+'>'+x+'</option>').join('')+'</select>'}
 function render(){
- stopCamera();draft=null;captureSeq++
+ releaseClip?.();sendVenue=null;stopCamera();draft=null;captureSeq++
  r=rooms[key()]??=init();r.wall??=0;sel=null;drag=null
  cta.textContent=t('أبغى محاكاة لعقاري','Plan my property simulation')
  const input=(k,n)=>'<label>'+n+'<input required type="number" dir="ltr" min="2" max="20" step=".01" inputmode="decimal" name="'+k+'" value="'+fmt(r[k])+'"></label>'
