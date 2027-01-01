@@ -108,7 +108,7 @@ const types={
  booking:['منصة حجوزات','Booking platform','يختار العميل موعدًا متاحًا ويظهر الحجز في جدول فريقك.','A customer picks an open slot. The booking appears on your team’s calendar.','calendar notices change admin payment languages'],
  operations:['نظام لإدارة العمل','Business software','يسجّل الفريق المهمة ويتابع المسؤول حالتها حتى الإنجاز.','Your team logs tasks and tracks who is responsible until completion.','tasks roles reports alerts inventory connect'],
  events:['تنظيم فعاليات','Event management','يسجّل الزائر بياناته ويحصل على تذكرة، ويتحدّث عدد الحضور عند الدخول.','Guests register and receive tickets. Check-in updates the attendance count.','signup code checkin notices reports languages'],
- tour:['محاكاة ثلاثية الأبعاد','3D experience','يدخل الزائر الجولة من رابط ويستكشف الأماكن قبل زيارته.','A visitor opens a link and explores the space before visiting.','inside outside pins guide book languages'],
+ tour:['محاكاة ثلاثية الأبعاد','3D experience','يدخل الزائر الجولة من رابط ويستكشف الأماكن قبل زيارته.','A visitor opens a link and explores the space before visiting.','inside outside units furnish finishes sizes pins guide book languages'],
  guide:['دليل تفاعلي','Interactive guide','يختار الزائر وجهته ويشاهد الطريق إليها على الخريطة.','Visitors choose a destination and see their route on a map.','map search path code tour languages'],
  coffee:['نظام ضيافة','Hospitality system','يختار الموظف مشروبه ويتابع فريق الضيافة الطلب حتى التسليم.','Staff order drinks and the hospitality team tracks each order to delivery.','menu delivery alerts inventory reports roles'],
  custom:['فكرة ثانية','Another idea','صف لنا وش تبي تسهّل على عملائك أو فريقك، ونقترح لك أول خطوة.','Describe what you want to simplify for customers or staff. We’ll help you choose a starting point.','web admin book tasks reports tour']
@@ -126,6 +126,7 @@ const choices={
  calendar:['جدول التوفر','Availability'],notices:['تذكير بالمواعيد','Reminders'],change:['تعديل الحجز','Rescheduling'],payment:['دفع إلكتروني','Online payment'],
  tasks:['توزيع المهام','Task assignment'],roles:['صلاحيات الفريق','Team roles'],reports:['تقارير','Reports'],alerts:['تنبيهات','Notifications'],inventory:['متابعة المخزون','Stock tracking'],connect:['ربط بنظام قائم','Integrations'],
  signup:['تسجيل الزوار','Registration'],code:['رمز QR','QR code'],checkin:['تسجيل الدخول','Check-in'],
+ units:['استعراض الشقق','Apartment selector'],furnish:['توزيع الأثاث','Furniture layout'],finishes:['تغيير التشطيبات','Finish options'],sizes:['تصميم بالمقاسات','Design to scale'],
  inside:['جولة داخلية','Interior tour'],outside:['جولة خارجية','Exterior tour'],pins:['نقاط تفاعلية','Hotspots'],guide:['دليل للزائر','Visitor guide'],
  search:['بحث عن الوجهات','Place search'],path:['تحديد المسار','Directions'],tour:['جولة ثلاثية الأبعاد','3D tour'],
  menu:['قائمة مشروبات','Drink menu'],delivery:['تتبّع التسليم','Delivery status'],web:['موقع إلكتروني','Website'],plan:['مخطط تفاعلي','Floor plan'],menuAct:['قائمة الأنشطة','Activities'],rooms:['سعة القاعات','Room capacity'],tickets:['رفع البلاغات','Issue reporting'],photos:['إرفاق صور','Photo uploads']
@@ -241,7 +242,9 @@ document.addEventListener('click',e=>{
  if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  const link=e.target.closest('a[data-idea]');
  if(!link||!Object.hasOwn(types,link.dataset.idea))return;
- choose(link.dataset.idea,link.dataset.exampleId);paint();
+ choose(link.dataset.idea,link.dataset.exampleId);
+ if(link.hasAttribute('data-room-request'))for(const option of ['inside','units','furnish','finishes','sizes'])state.needs.add(option);
+ paint();
 });
 window.addEventListener('studio-locale',()=>paint());
 paint();

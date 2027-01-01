@@ -93,6 +93,12 @@
  }
  function render(focusKey){
   view.innerHTML=content();
+  if(sectors[sector][0]==='home'){
+   const design=document.createElement('a');
+   design.className='sx-idea';design.href='#rooms';design.dataset.roomUnit=a;
+   design.textContent=t('جرّب تأثيث الشقة ','Furnish apartment ')+(a?'B1':'A1');
+   view.append(design)
+  }
   if(!focusKey){
    const [key,,,kind]=sectors[sector],label=t('أبغى هالفكرة لمشروعي','Use this idea for my project');
    idea.dataset.idea=kind;
